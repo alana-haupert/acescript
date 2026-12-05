@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>USU ACE | Interactive Calling Script</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div><strong>USU · Alumni Call Center for Engagement</strong><small>Interactive campaign calling guide</small></div>
+  <nav class="topNav"><a href="#" id="navCall">Calling guide</a><a href="#supervisor" id="navSup">Supervisor tools</a></nav>
+</header>
+
+<main>
+  <aside class="side">
+    <strong>Call setup</strong>
+    <p>Choose a campaign and first ask, then begin the call.</p>
+    <label for="caller">Your first name</label><input id="caller" autocomplete="off" placeholder="e.g., Jordan">
+    <label for="rank">Your class rank</label><input id="rank" autocomplete="off" placeholder="e.g., junior">
+    <label for="alum">Contact first name</label><input id="alum" autocomplete="off" placeholder="e.g., Taylor">
+    <label for="full">Contact full name</label><input id="full" autocomplete="off" placeholder="e.g., Taylor Smith">
+    <hr>
+    <strong>Campaign library</strong>
+    <label for="campaign">Select campaign</label><select id="campaign"></select>
+    <label for="firstask">First ask / fund</label><select id="firstask"></select>
+    <div class="supLink">
+      <strong>Supervisors</strong>
+      <p>Upload first asks, edit response wording and build branching flows on the dedicated page.</p>
+      <a class="control" href="#supervisor">Open supervisor tools →</a>
+    </div>
+    <p><strong>Privacy:</strong> Do not enter card numbers or other payment details here. Use the approved giving system.</p>
+  </aside>
+
+  <section class="panel">
+    <div class="updateNote" id="updateNote" hidden>
+      <span>Your supervisor published updated scripts. They will load when you start a new call.</span>
+      <button class="control" id="applyUpdate" type="button">Load now</button>
+    </div>
+    <div class="eyebrow" id="stage">Start</div>
+    <h1 id="title"></h1>
+    <div class="hint" id="hint"></div>
+    <div class="script" id="script"></div>
+    <div class="choiceTitle" id="prompt">What happens next?</div>
+    <div class="choices" id="choices"></div>
+    <div class="controls">
+      <button class="control" id="back" type="button">← Previous step</button>
+      <button class="control primary" id="restart" type="button">↻ New call</button>
+    </div>
+    <div class="trail" id="trail"></div>
+  </section>
+</main>
+
+<section id="adminView" class="admin adminPage" hidden aria-labelledby="adminTitle">
+  <div class="adminHead">
+    <div>
+      <div class="eyebrow">Supervisor tools</div>
+      <h1 id="adminTitle">Manage shared scripts</h1>
+      <p class="hint">Changes published here appear for every caller.</p>
+    </div>
+    <a class="control" href="#">← Back to calling guide</a>
+  </div>
+
+  <div class="card" id="authBox">
+    <div class="authRow">
+      <div class="authText"><strong>Supervisor sign-in</strong><p id="authStatus" role="status"></p></div>
+      <form class="authFields" id="authForm">
+        <div><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="email"></div>
+        <div><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password"></div>
+        <button class="control primary" id="signIn" type="submit">Sign in</button>
+        <button class="control" id="signOut" type="button" hidden>Sign out</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="editTools" hidden>
+    <div class="draftBar" id="draftBar" hidden>
+      <p><strong>Unpublished draft.</strong> You have changes callers can't see yet. Shared scripts won't auto-refresh on this page until you publish or discard.</p>
+      <button class="control" id="discardDraft" type="button">Discard draft &amp; reload published</button>
+    </div>
+    <div class="card pickRow">
+      <div><label for="adminCampaign">Campaign you are editing</label><select id="adminCampaign"></select></div>
+      <div><label for="adminAsk">First ask</label><select id="adminAsk"></select></div>
+      <p id="status" role="status"></p>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Supervisor tools">
+      <button type="button" role="tab" class="tab" data-tab="tabAsk" aria-selected="true">First ask</button>
+      <button type="button" role="tab" class="tab" data-tab="tabResp" aria-selected="false">Response wording</button>
+      <button type="button" role="tab" class="tab" data-tab="tabFlow" aria-selected="false">Branching flow</button>
+      <button type="button" role="tab" class="tab" data-tab="tabLib" aria-selected="false">Import &amp; campaigns</button>
+    </div>
+
+    <div class="card tabPanel" id="tabAsk" role="tabpanel">
+      <h2>First ask wording</h2>
+      <p class="hint">Edit the name and exact approved wording of the selected first ask.</p>
+      <label for="scriptname">First ask name</label><input id="scriptname" placeholder="e.g., Huntsman School">
+      <label for="editor">First ask text</label><textarea id="editor" rows="12" placeholder="Paste the exact approved first ask here"></textarea>
+      <div class="btnRow">
+        <button class="control primary" id="saveask" type="button">Save first ask</button>
+        <button class="control danger" id="removeask" type="button">Delete selected ask</button>
+      </div>
+    </div>
+
+    <div class="card tabPanel" id="tabResp" role="tabpanel" hidden>
+      <h2>Conversation response editor</h2>
+      <p class="hint">Customize any step after the first ask. Choose whether your change applies to every first ask in this campaign or only the selected first ask.</p>
+      <div class="twoCol">
+        <div><label for="responseStage">Script step</label><select id="responseStage"></select></div>
+        <div><label for="responseScope">Apply changes to</label><select id="responseScope"><option value="campaign">All first asks in this campaign</option><option value="ask">Only the selected first ask</option></select></div>
+      </div>
+      <label for="responseEditor">Approved response wording</label><textarea id="responseEditor" rows="10"></textarea>
+      <div class="btnRow">
+        <button class="control primary" id="saveResponse" type="button">Publish response wording</button>
+        <button class="control" id="resetResponse" type="button">Restore original response</button>
+      </div>
+    </div>
+
+    <div class="card tabPanel" id="tabFlow" role="tabpanel" hidden>
+      <h2>Interactive branching flow editor</h2>
+      <p class="hint">Create response buttons and choose where each one leads. Add custom script steps for this campaign or a specific first ask.</p>
+      <div class="flowGrid">
+        <div>
+          <div class="twoCol">
+            <div><label for="flowScope">Flow applies to</label><select id="flowScope"><option value="ask">Selected first ask only</option><option value="campaign">Every first ask in campaign</option></select></div>
+            <div><label for="flowNode">Edit conversation step</label><select id="flowNode"></select></div>
+          </div>
+          <label for="flowTitle">Step heading</label><input id="flowTitle">
+          <label for="flowText">Script wording</label><textarea id="flowText" rows="6"></textarea>
+          <strong class="sub">Response buttons and destinations</strong>
+          <div id="flowEdges"></div>
+          <div class="btnRow">
+            <button class="control" id="addEdge" type="button">+ Add response button</button>
+            <button class="control" id="addNode" type="button">+ Add custom step</button>
+            <button class="control danger" id="deleteNode" type="button">Delete custom step</button>
+          </div>
+          <div class="btnRow">
+            <button class="control primary" id="saveFlow" type="button">Publish flow changes</button>
+            <button class="control" id="resetFlow" type="button">Restore default flow</button>
+          </div>
+        </div>
+        <div id="flowDiagram" aria-label="Conversation flow overview"></div>
+      </div>
+    </div>
+
+    <div class="card tabPanel" id="tabLib" role="tabpanel" hidden>
+      <h2>Import &amp; campaigns</h2>
+      <p class="hint">Upload .docx or .txt files as first asks in the selected campaign, or a .json campaign bundle.</p>
+      <label for="upload">Upload scripts</label><input type="file" id="upload" accept=".docx,.txt,.json" multiple>
+      <div class="btnRow">
+        <button class="control" id="addcampaign" type="button">+ Add campaign</button>
+        <button class="control" id="export" type="button">Export backup bundle</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="footer">Based on the supplied USU LYBUNT/SYBUNT script. Supervisors must review and approve first asks before publishing. This is a standalone training/calling aid, not a donor database or payment processor.</div>
+
+<script src="vendor/mammoth.browser.min.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/script-default.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
