@@ -201,6 +201,54 @@ function render() {
   }));
   $('back').disabled = !history.length;
   $('trail').textContent = 'Conversation path: ' + (labels.length ? labels.join(' → ') : 'Opening');
+  renderToc(nodes);
+}
+
+// Steps in the order a call normally reaches them (following buttons from the opening),
+// then any steps no button leads to yet.
+function stepOrder(nodes) {
+  const order = [], seen = new Set(), queue = ['intro'];
+  while (queue.length) {
+    const id = queue.shift();
+    if (seen.has(id) || !nodes[id]) continue;
+    seen.add(id); order.push(id);
+    queue.push(...(nodes[id].choices || []).map(([, to]) => to));
+  }
+  return order.concat(Object.keys(nodes).filter(id => !seen.has(id)));
+}
+
+function stepTitle(id, n) { return id === 'ask' ? (selected()?.name || n.title) : (n.title || id); }
+
+// Usual order of a call. Stages not listed here (e.g. custom steps) go just before Closing.
+const STAGE_ORDER = ['Opening', 'No answer', 'Scheduling', 'Build rapport', 'First ask', 'Objection handling',
+  'Gift commitment', 'Payment next steps', 'Payment objection', 'No gift today', '*', 'Closing', 'Complete'];
+
+// Table of contents: lets anyone jump to any section without clicking through the call.
+function renderToc(nodes) {
+  const groups = new Map();   // stage -> step ids, in first-reached order
+  for (const id of stepOrder(nodes)) {
+    const stage = nodes[id].stage || 'Other';
+    if (!groups.has(stage)) groups.set(stage, []);
+    groups.get(stage).push(id);
+  }
+  const rank = s => { const i = STAGE_ORDER.indexOf(s); return i >= 0 ? i : STAGE_ORDER.indexOf('*'); };
+  const stages = [...groups.keys()].sort((a, b) => rank(a) - rank(b));   // stable: unknown stages keep call order
+  const items = [];
+  for (const stage of stages) {
+    const g = document.createElement('div');
+    g.className = 'tocGroup'; g.textContent = stage;
+    items.push(g);
+    for (const id of groups.get(stage)) items.push(tocButton(id, nodes[id]));
+  }
+  $('toc').replaceChildren(...items);
+}
+
+function tocButton(id, n) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = stepTitle(id, n);
+    if (id === current) b.setAttribute('aria-current', 'step');
+    b.onclick = () => { if (id !== current) go(id, 'Jumped to ' + stepTitle(id, n)); };
+    return b;
 }
 
 $('back').onclick = () => { if (!history.length) return; current = history.pop(); labels.pop(); render(); };
@@ -539,6 +587,7 @@ function route() {
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+if (window.matchMedia('(max-width: 760px)').matches) $('tocBox').open = false;   // keep phones from scrolling past a long list
 route();
 options();
 render();

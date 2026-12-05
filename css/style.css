@@ -5,3 +5,12 @@
 .draftBar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff4e0;border:1px solid #f0d9a8;border-radius:12px;padding:10px 16px;margin-bottom:16px;font-size:14px}
 .draftBar p{margin:0;color:var(--ink)}
 .updateNote{background:#eaf3f9;border:1px solid #bcd4e6;border-radius:10px;padding:10px 14px;margin:0 0 18px;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+/* Script sections (table of contents) */
+.toc{margin-top:20px;border-top:1px solid #dce4e9;padding-top:14px}
+.toc summary{font-weight:700;cursor:pointer;list-style-position:inside}
+.toc p{margin:4px 0 8px}
+.toc .tocGroup{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#9a6b13;margin:12px 0 3px}
+.toc button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:7px;padding:6px 9px;font:500 14px/1.35 inherit;color:var(--navy);cursor:pointer}
+.toc button:hover{background:#eef4f8}
+.toc button[aria-current=step]{background:#fff4e0;font-weight:700;box-shadow:inset 3px 0 0 var(--gold)}
+@media print{.toc{display:none}}
