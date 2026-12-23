@@ -517,8 +517,9 @@
     const live = data('announcement').items
       .filter(a => (a.title || a.text) && (!a.until || a.until >= todayKey))
       .sort((a, b) => (b.pinned - a.pinned) || (b.posted || '').localeCompare(a.posted || ''));
-    $('homeAnnounce').hidden = !live.length;
-    $('homeAnnounceList').replaceChildren(...live.map(a => {
+    $('homeAnnounce').hidden = !live.length && !supervisor;
+    if (!live.length) $('homeAnnounceList').replaceChildren(el('p', 'emptyNote', 'No announcements right now. Only supervisors see this card until you post one.'));
+    else $('homeAnnounceList').replaceChildren(...live.map(a => {
       const post = el('article', 'annPost' + (a.pinned ? ' pinned' : ''));
       const head = el('div', 'annHead');
       head.append(el('h3', null, a.title || 'Announcement'));
