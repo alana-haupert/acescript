@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223c">
+<link rel="stylesheet" href="css/style.css?v=20261223d">
 </head>
 <body>
 <header>
@@ -14,7 +14,7 @@
     <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>ACE caller portal</small></span>
   </a>
   <div class="headRight" id="headRight" hidden>
-    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#links" id="navLinks">Links</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
+    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
     <div class="who"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign out</button></div>
   </div>
 </header>
@@ -70,7 +70,7 @@
     <a class="quick" href="#schedule"><strong>Schedule</strong><span>Shifts, leads and your hours</span></a>
     <a class="quick" href="#campaigns"><strong>Campaigns</strong><span>Goals, funds and talking points</span></a>
     <a class="quick" href="#planned-giving"><strong>Planned giving</strong><span>Basics and cues to suggest it</span></a>
-    <a class="quick" href="#links"><strong>Important links</strong><span>Training and other sites you need</span></a>
+    <a class="quick" href="#training"><strong>Training</strong><span>Courses and training sites</span></a>
   </div>
 </section>
 
@@ -180,11 +180,11 @@
 <section id="linksView" class="sitePage" hidden aria-labelledby="linksTitle">
   <div class="adminHead">
     <div>
-      <div class="eyebrow">Links</div>
-      <h1 id="linksTitle">Important links</h1>
-      <p class="hint">Sites and tools you'll use at ACE. Each opens in a new tab.</p>
+      <div class="eyebrow">Training</div>
+      <h1 id="linksTitle">Training</h1>
+      <p class="hint">Training sites and courses for ACE callers. Each opens in a new tab.</p>
     </div>
-    <a class="control supOnly editLink" href="#supervisor/links" hidden>✎ Edit links</a>
+    <a class="control supOnly editLink" href="#supervisor/training" hidden>✎ Edit training</a>
   </div>
   <div id="linkList"></div>
 </section>
@@ -206,7 +206,7 @@
       <a class="secBtn" href="#supervisor/campaigns" data-sec="campaigns"><strong>Campaign information</strong><span>Dates, goals, funds and talking points</span></a>
       <a class="secBtn" href="#supervisor/planned" data-sec="planned"><strong>Planned giving</strong><span>Basics, gift types and caller cues</span></a>
       <a class="secBtn" href="#supervisor/announcement" data-sec="announcement"><strong>Announcements</strong><span>Post messages to the home page</span></a>
-      <a class="secBtn" href="#supervisor/links" data-sec="links"><strong>Important links</strong><span>Sites on the Links page</span></a>
+      <a class="secBtn" href="#supervisor/training" data-sec="training"><strong>Training</strong><span>Training sites and courses</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
@@ -367,14 +367,14 @@
 
     <div class="secPanel" id="tabLinks" hidden>
       <div class="card">
-        <h2>Important links</h2>
-        <p class="hint">Everything on the Links page, in this order. Web addresses must start with https://. Leave the group empty to list a link under "General".</p>
+        <h2>Training page</h2>
+        <p class="hint">Everything on the Training page, in this order. Web addresses must start with https://. Use the group to put links under headings; leave it empty to list a link under "General".</p>
       </div>
       <div id="linksEdit"></div>
       <div class="card publishCard">
         <div class="btnRow">
           <button class="control" id="addLink" type="button">+ Add link</button>
-          <button class="control primary" data-publish="links" type="button">Publish links</button>
+          <button class="control primary" data-publish="links" type="button">Publish training page</button>
           <button class="control" data-discard="links" type="button">Discard changes</button>
         </div>
         <p class="pubStatus" data-status="links" role="status"></p>
@@ -415,10 +415,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223c"></script>
-<script src="js/script-default.js?v=20261223c"></script>
-<script src="js/app.js?v=20261223c"></script>
-<script src="js/planned-giving-default.js?v=20261223c"></script>
-<script src="js/portal.js?v=20261223c"></script>
+<script src="js/config.js?v=20261223d"></script>
+<script src="js/script-default.js?v=20261223d"></script>
+<script src="js/app.js?v=20261223d"></script>
+<script src="js/planned-giving-default.js?v=20261223d"></script>
+<script src="js/portal.js?v=20261223d"></script>
 </body>
 </html>

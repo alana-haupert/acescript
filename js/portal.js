@@ -14,7 +14,8 @@
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links'];
   const LINKS_DEFAULT = [
-    { id: 'callermax', group: 'Training', title: 'CallerMax Learning', url: 'https://learning.callermax.com/', desc: 'Online training courses for callers.' }
+    { id: 'absorb', group: 'Training sites', title: 'USU Absorb', url: 'https://usu.myabsorb.com/#/dashboard', desc: 'USU’s training system: your assigned courses and progress.' },
+    { id: 'callermax', group: 'Training sites', title: 'CallerMax Learning', url: 'https://learning.callermax.com/', desc: 'Online training courses for callers.' }
   ];
 
   const store = {};          // key -> { data, at } as last loaded / published
@@ -516,7 +517,7 @@
     $('pgCues').replaceChildren(...cues);
   }
 
-  /* ---------- Important links ---------- */
+  /* ---------- Training page (stored as "links") ---------- */
   function renderLinks() {
     const groups = new Map();
     data('links').links.filter(l => l.title && /^https:\/\//.test(l.url)).forEach(l => {
@@ -538,7 +539,7 @@
       });
       c.append(grid); out.push(c);
     });
-    if (!out.length) out.push(el('p', 'emptyNote', 'No links yet.'));
+    if (!out.length) out.push(el('p', 'emptyNote', 'No training links yet.'));
     $('linkList').replaceChildren(...out);
   }
 
@@ -776,7 +777,7 @@
       grid.append(
         field('Name', 'text', l.title, v => { l.title = v; head.firstChild.textContent = v || 'New link'; dirtyNow(); }),
         field('Web address', 'url', l.url, v => { l.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' }),
-        field('Group (optional)', 'text', l.group, v => { l.group = v; dirtyNow(); }, { placeholder: 'e.g., Training' }));
+        field('Group (optional)', 'text', l.group, v => { l.group = v; dirtyNow(); }, { placeholder: 'e.g., Training sites' }));
       c.append(head, grid, field('Short description (optional)', 'text', l.desc, v => { l.desc = v; dirtyNow(); }));
       return c;
     }));
@@ -929,7 +930,7 @@
   /* ---------- Routing hook & startup ---------- */
   window.onRoute = key => {
     if (key === 'home') renderHome();
-    if (key === 'links') renderLinks();
+    if (key === 'training') renderLinks();
     if (key === 'supervisor') { renderEditors(); loadPeople(); }
   };
 

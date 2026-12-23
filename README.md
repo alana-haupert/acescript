@@ -14,7 +14,7 @@ Everything on the site requires signing in.
 | --- | --- |
 | Caller | View everything: home, calling guide, schedule, campaigns, planned giving |
 | Lead | Same as a caller (view only) |
-| Supervisor | Also edit scripts, the schedule, campaign info and planned giving and important links, post home page announcements, and add, reset or remove people |
+| Supervisor | Also edit scripts, the schedule, campaign info and planned giving and the training page, post home page announcements, and add, reset or remove people |
 
 - Founding supervisors, always supervisors: alana.haupert@usu.edu and jonathan.young@usu.edu.
   Anyone in the older `supervisors` table also stays a supervisor.
@@ -34,7 +34,7 @@ Everything on the site requires signing in.
 | `js/config.js` | Supabase project URL and **publishable** key, refresh interval |
 | `js/script-default.js` | Built-in default call script (fallback wording and branching) |
 | `js/app.js` | Calling guide, supervisor script tools, page routing |
-| `js/portal.js` | Sign-in and roles, home page, schedule, campaign info, planned giving, announcements, important links, People |
+| `js/portal.js` | Sign-in and roles, home page, schedule, campaign info, planned giving, announcements, training page, People |
 | `js/planned-giving-default.js` | Starting planned giving wording, used until supervisors publish their own |
 | `supabase/migrations/` | SQL that sets up the tables and access rules |
 | `supabase/functions/staff-admin/` | Server function that adds people, resets passwords and removes accounts |
@@ -62,7 +62,7 @@ git commit -m "Describe the change"
 git push
 ```
 
-Day-to-day changes (scripts, schedule, campaign info, planned giving, announcements, links, people) do **not** need a code change.
+Day-to-day changes (scripts, schedule, campaign info, planned giving, announcements, training links, people) do **not** need a code change.
 Supervisors make them in **Supervisor tools** on the live site, and they're saved to Supabase.
 
 ## Supabase (shared backend)
@@ -70,7 +70,7 @@ Supervisors make them in **Supervisor tools** on the live site, and they're save
 Tables in the Supabase project set in `js/config.js`:
 
 - `campaign_library`: the call scripts, a single row with `id = 1`. Signed-in staff read it; supervisors write it.
-- `ace_content`: one row each for `schedule`, `campaigns`, `planned_giving`, `links` and `announcement` (JSON; `links` is created the first time links are published; announcements are a list of posts, each with an optional end date and pin). Staff read; supervisors write.
+- `ace_content`: one row each for `schedule`, `campaigns`, `planned_giving`, `links` and `announcement` (JSON; `links` holds the Training page and is created the first time it is published; announcements are a list of posts, each with an optional end date and pin). Staff read; supervisors write.
 - `ace_staff`: one row per person, with their email, name and role (`caller`, `lead`, `supervisor`).
 - `ace_settings`: supervisor-only settings (the starting password).
 - `supervisors`: the original supervisor list, still honoured.
