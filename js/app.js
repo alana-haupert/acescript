@@ -289,6 +289,8 @@ $('adminAsk').onchange = () => { $('firstask').value = $('adminAsk').value; $('f
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); $(x.dataset.tab).hidden = !on; });
+  // The campaign / first-ask picker doesn't apply to the schedule.
+  document.querySelector('.pickRow').hidden = t.dataset.tab === 'tabSched';
 });
 
 // Typing in any editor counts as a draft, so the 30-second refresh won't wipe it.
@@ -575,13 +577,22 @@ $('upload').onchange = async e => {
 /* ---------- Routing & startup ---------- */
 function route() {
   const sup = location.hash === '#supervisor';
+  const sched = location.hash === '#schedule';
+  const giving = location.hash.startsWith('#planned-giving');
+  const cues = location.hash === '#planned-giving/cues';
   if (sup) syncAdminPick();
   $('adminView').hidden = !sup;
-  document.querySelector('main').hidden = sup;
-  document.querySelector('.footer').hidden = sup;
-  $('navCall').removeAttribute('aria-current');
-  $('navSup').removeAttribute('aria-current');
-  $(sup ? 'navSup' : 'navCall').setAttribute('aria-current', 'page');
+  $('scheduleView').hidden = !sched;
+  $('givingView').hidden = !giving;
+  $('pgInfo').hidden = cues;
+  $('pgCues').hidden = !cues;
+  $('pgTabInfo').toggleAttribute('aria-current', giving && !cues);
+  $('pgTabCues').toggleAttribute('aria-current', cues);
+  document.querySelector('main').hidden = sup || sched || giving;
+  document.querySelector('.footer').hidden = sup || sched || giving;
+  for (const id of ['navCall', 'navSched', 'navSup']) $(id).removeAttribute('aria-current');
+  if (!giving) $(sup ? 'navSup' : sched ? 'navSched' : 'navCall').setAttribute('aria-current', 'page');
+  if (window.onRoute) window.onRoute({ sup, sched });   // js/schedule.js
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);

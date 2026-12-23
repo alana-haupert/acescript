@@ -10,11 +10,13 @@ Shared scripts and supervisor sign-in are stored in Supabase.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | Page layout (calling guide + supervisor tools) |
+| `index.html` | Page layout: calling guide, schedule, planned giving guide and supervisor tools. The planned giving wording is written directly here |
 | `css/style.css` | Styling |
 | `js/config.js` | Supabase project URL and **publishable** key, refresh interval |
 | `js/script-default.js` | Built-in default call script (fallback wording and branching) |
-| `js/app.js` | All app behavior |
+| `js/app.js` | Calling guide and supervisor script tools |
+| `js/schedule.js` | Schedule page (shifts and campaign calendar) and the supervisor Schedule tab |
+| `supabase/migrations/` | SQL for Supabase tables (run in the Supabase SQL editor or with `supabase db push`) |
 | `vendor/` | Supabase client and Mammoth (.docx reader), bundled so no CDN is needed |
 
 ## Updating the site
@@ -32,11 +34,14 @@ Day-to-day script changes do **not** need a code change. Supervisors make them i
 
 ## Supabase (shared backend)
 
-The app expects two tables in the Supabase project set in `js/config.js`:
+The app expects three tables in the Supabase project set in `js/config.js`:
 
 - `campaign_library`: a single row with `id = 1`, a `campaigns` JSON column and an `updated_at` timestamp.
   Everyone can read it. Only supervisors can write to it.
 - `supervisors`: one row per approved supervisor, with a `user_id` that matches their Supabase Auth user.
+- `ace_schedule`: a single row with `id = 1`, a `data` JSON column (shifts and campaign dates) and an `updated_at` timestamp.
+  Everyone can read it. Only supervisors can write to it. Create it by running
+  `supabase/migrations/20261223000000_ace_schedule.sql`. Until it exists, the Schedule page says the schedule isn't set up yet.
 
 Row Level Security on these tables is what actually protects the scripts. The key in
 `js/config.js` is public by design. Never put a service-role or secret key in this repo.

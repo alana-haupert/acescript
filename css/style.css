@@ -14,3 +14,87 @@
 .toc button:hover{background:#eef4f8}
 .toc button[aria-current=step]{background:#fff4e0;font-weight:700;box-shadow:inset 3px 0 0 var(--gold)}
 @media print{.toc{display:none}}
+/* Schedule page and supervisor schedule editor */
+.schedPage{max-width:1120px;margin:32px auto;padding:0 20px}
+.schedPage .empty,.schedRows .empty{color:var(--muted);font-size:14px;margin:4px 0}
+.weekBar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.weekLabel{text-align:center}
+.weekLabel strong{display:block;font-size:18px}
+.linkBtn{background:none;border:0;padding:2px;color:#2f6690;font:600 13px/1.3 inherit;text-decoration:underline;cursor:pointer}
+.campChips{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.campChip{background:#fffcf3;border:1px solid #f0d9a8;border-left:4px solid var(--gold);border-radius:10px;padding:9px 13px}
+.campChip strong,.campChip small{display:block}
+.campChip small{color:var(--muted)}
+.weekGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.dayCard{background:white;border:1px solid #dce4e9;border-radius:14px;padding:14px 16px;box-shadow:0 5px 22px #173f6009}
+.dayCard.today{border-color:#c39131;box-shadow:0 0 0 2px #f0b44d55}
+.dayCard.past{opacity:.6}
+.dayHead{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px}
+.todayTag{background:var(--gold);color:var(--navy);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+.dayCamps{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.campTag{background:#eaf3f9;color:var(--blue);font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px}
+.shift{border-left:3px solid var(--blue);background:#f8fafc;border-radius:0 8px 8px 0;padding:7px 10px;margin:6px 0;font-size:14px}
+.shiftTime{font-weight:700}
+.shiftNotes{color:var(--muted);font-size:13px}
+.campList{display:grid;gap:8px;margin-top:6px}
+.campRow{display:grid;grid-template-columns:230px 1fr;gap:12px;align-items:start;border:1px solid #dce4e9;border-radius:10px;padding:10px 14px}
+.campRow.now{background:#fffcf3;border-color:#f0d9a8}
+.campRow small{display:block;color:var(--muted)}
+.campDates{font-weight:700;color:var(--blue);font-size:14px}
+.schedRows{display:grid;gap:10px;margin-top:8px}
+.schedRow{display:grid;gap:10px;align-items:end;border:1px solid #e3eaef;border-radius:10px;padding:4px 12px 12px}
+.shiftRow{grid-template-columns:160px 145px 145px 1fr 1fr auto}
+.periodRow{grid-template-columns:1.3fr 150px 150px 1fr auto}
+.schedRow.past{background:#f6f8fa}
+.schedRow .control{padding:10px 13px}
+.schedPublish{margin-top:0}
+#schedStatus{margin:10px 0 0;font-size:14px}
+#schedStatus:empty{display:none}
+@media(max-width:760px){
+.weekBar{flex-wrap:wrap}
+.campRow,.shiftRow,.periodRow{grid-template-columns:1fr}
+.schedRow .control{justify-self:start}
+}
+@media print{.weekBar button,.schedPage .adminHead a{display:none}.dayCard{break-inside:avoid}}
+/* Planned giving */
+.pgLink{margin-top:20px;border-top:1px solid #dce4e9;padding-top:14px}
+.pgLink a{display:block;text-align:center;text-decoration:none;margin-top:8px}
+.givingPage{max-width:1120px;margin:32px auto;padding:0 20px}
+.givingPage a:not(.control):not(.pgTab){color:#2f6690;font-weight:600}
+.givingPage h3{margin:0 0 4px;font-size:16px}
+.givingPage .card p{color:var(--ink)}
+.givingPage .card .hint{color:var(--muted)}
+.pgTab{border:1px solid #cad7df;background:white;color:var(--navy);padding:10px 16px;border-radius:999px;font:700 14px/1 inherit;text-decoration:none}
+.pgTab[aria-current]{background:var(--navy);color:white;border-color:var(--navy)}
+.pgSite{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#fffcf3;border-color:#f0d9a8}
+.pgSite p{margin:4px 0 0}
+.pgSite .control{text-decoration:none;white-space:nowrap}
+.pgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:12px}
+.pgItem{border:1px solid #e3eaef;border-radius:12px;padding:14px 16px;background:#fbfcfd}
+.pgItem p{margin:4px 0;font-size:15px}
+.pgWhy{color:var(--blue)!important;font-size:14px!important}
+.twoList{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.twoList ul{margin:6px 0 0;padding-left:20px}
+.twoList li{margin:6px 0}
+.cueList{display:grid;gap:10px;margin-bottom:16px}
+.cue{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);background:white;border:1px solid #dce4e9;border-radius:14px;overflow:hidden;box-shadow:0 5px 22px #173f6009}
+.cueHear{padding:14px 16px;background:#f8fafc;font-weight:600}
+.cueSay{padding:14px 18px;border-left:5px solid var(--gold);background:#fffcf3;line-height:1.6}
+.cueLabel{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:#9a6b13;margin-bottom:4px}
+@media(max-width:760px){
+.pgSite{flex-direction:column;align-items:flex-start}
+.twoList,.cue{grid-template-columns:1fr}
+.cueSay{border-left:0;border-top:4px solid var(--gold)}
+}
+@media print{.pgTabs,.givingPage .adminHead a.control{display:none}.cue,.pgItem{break-inside:avoid}}
+/* Header logo */
+.brand{display:flex;align-items:center;gap:18px;color:inherit;text-decoration:none;min-width:0}
+.brandLogo{display:block;height:34px;width:auto}
+.brandLogo+.brandText{border-left:1px solid #ffffff40;padding-left:18px}
+.brandText strong{display:block}
+@media(max-width:760px){
+header{flex-wrap:wrap}
+.brand{flex-wrap:wrap;gap:8px}
+.brandLogo{height:26px}
+.brandLogo+.brandText{border-left:0;padding-left:0;flex-basis:100%}
+}
