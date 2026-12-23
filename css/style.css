@@ -314,3 +314,12 @@ header{flex-wrap:wrap;row-gap:10px}
 .stepEdit .cardHead .btnRow{margin:0}
 #addStep{margin-top:4px}
 @media(max-width:760px){.step{grid-template-columns:1fr}}
+
+/* Campaign links */
+.campLinks{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.campLinks a{text-decoration:none}
+.fundLink{display:inline-block;margin-top:8px;font-size:14px;font-weight:650;color:#00709c}
+.campLinkEdit{display:grid;grid-template-columns:240px 1fr auto;gap:10px;align-items:start;border:1px solid #e3eaef;border-radius:10px;padding:2px 12px 12px;margin:8px 0}
+.campLinkEdit .control{margin-top:36px}
+.campLinkEdit>*{min-width:0}
+@media(max-width:760px){.campLinkEdit{grid-template-columns:1fr}.campLinkEdit .control{margin-top:8px}}

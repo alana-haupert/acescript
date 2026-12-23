@@ -154,7 +154,8 @@
         campaigns: (Array.isArray(d.campaigns) ? d.campaigns : []).filter(isObj).map(c => ({
           id: c.id || newId(), name: c.name || '', start: c.start || '', end: c.end || '',
           goalDollars: c.goalDollars || '', goalDonors: c.goalDonors || '', overview: c.overview || '', audience: c.audience || '',
-          funds: (Array.isArray(c.funds) ? c.funds : []).filter(isObj).map(f => ({ name: f.name || '', points: f.points || '' }))
+          funds: (Array.isArray(c.funds) ? c.funds : []).filter(isObj).map(f => ({ name: f.name || '', points: f.points || '', url: f.url || '' })),
+          links: (Array.isArray(c.links) ? c.links : []).filter(isObj).map(l => ({ name: l.name || '', url: l.url || '' }))
         }))
       };
     }
@@ -223,6 +224,9 @@
     if (key === 'campaigns') d.campaigns.forEach((c, i) => {
       if (!c.name.trim()) out.push(`Campaign ${i + 1} needs a name.`);
       if (c.start && c.end && c.end < c.start) out.push(`${c.name || 'Campaign ' + (i + 1)} ends before it starts.`);
+      const bad = u => u && !/^https:\/\/\S+$/.test(u);
+      if (c.links.some(l => bad(l.url)) || c.funds.some(f => bad(f.url))) out.push(`${c.name || 'Campaign ' + (i + 1)}: links must start with https://.`);
+      if (c.links.some(l => l.name.trim() && !l.url)) out.push(`${c.name || 'Campaign ' + (i + 1)}: a link has a name but no web address.`);
     });
     if (key === 'links') d.steps.forEach((s, i) => {
       if (!s.title.trim()) out.push(`Step ${i + 1} needs a title.`);
@@ -430,6 +434,17 @@
       let any = metaItems(c).length > 0;
       if (c.overview) { any = true; card.append(el('h3', null, 'Overview'), el('p', 'prose', c.overview)); }
       if (c.audience) { any = true; card.append(el('h3', null, 'Who we’re calling'), el('p', 'prose', c.audience)); }
+      const links = c.links.filter(l => /^https:\/\//.test(l.url));
+      if (links.length) {
+        any = true;
+        const row = el('div', 'campLinks');
+        links.forEach(l => {
+          let label = l.name.trim();
+          if (!label) try { label = new URL(l.url).host.replace(/^www\./, ''); } catch (e) { label = 'Link'; }
+          const a = el('a', 'control', label + ' ↗'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener'; row.append(a);
+        });
+        card.append(el('h3', null, 'Links'), row);
+      }
       const funds = c.funds.filter(f => f.name || f.points);
       if (funds.length) {
         any = true;
@@ -441,6 +456,7 @@
           const pts = lines(f.points);
           if (pts.length) { const ul = el('ul'); pts.forEach(p => ul.append(el('li', null, p))); box.append(ul); }
           else box.append(el('p', 'emptyNote', 'Talking points coming soon.'));
+          if (/^https:\/\//.test(f.url)) { const a = el('a', 'fundLink', 'Fund page ↗'); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
           grid.append(box);
         });
         card.append(grid);
@@ -708,19 +724,32 @@
       card.append(el('strong', 'sub', 'Funds and talking points'));
       c.funds.forEach((f, j) => {
         const row = el('div', 'fundEdit');
+        const nameCol = el('div');
+        nameCol.append(field('Fund name', 'text', f.name, v => { f.name = v; dirtyNow(); }),
+          field('Fund page link (optional)', 'url', f.url, v => { f.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' }));
         row.append(
-          field('Fund name', 'text', f.name, v => { f.name = v; dirtyNow(); }),
+          nameCol,
           field('Talking points (one per line)', 'textarea', f.points, v => { f.points = v; dirtyNow(); }, { rows: 4, cls: 'wideField' }),
           smallBtn('✕', 'danger', () => { c.funds.splice(j, 1); dirtyNow(); renderCampaignEditor(); }, `Remove fund ${f.name || j + 1}`)
         );
         card.append(row);
       });
-      card.append(smallBtn('+ Add fund', '', () => { c.funds.push({ name: '', points: '' }); dirtyNow(); renderCampaignEditor(); }));
+      card.append(smallBtn('+ Add fund', '', () => { c.funds.push({ name: '', points: '', url: '' }); dirtyNow(); renderCampaignEditor(); }));
+      card.append(el('strong', 'sub', 'Links'), el('p', 'hint', 'Shown on the Campaigns page as buttons, e.g. the giving page or a campaign flyer. Web addresses must start with https://.'));
+      c.links.forEach((l, j) => {
+        const row = el('div', 'campLinkEdit');
+        row.append(
+          field('Button text', 'text', l.name, v => { l.name = v; dirtyNow(); }, { placeholder: 'e.g., Giving page' }),
+          field('Web address', 'url', l.url, v => { l.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' }),
+          smallBtn('✕', 'danger', () => { c.links.splice(j, 1); dirtyNow(); renderCampaignEditor(); }, 'Remove link ' + (l.name || j + 1)));
+        card.append(row);
+      });
+      card.append(smallBtn('+ Add link', '', () => { c.links.push({ name: '', url: '' }); dirtyNow(); renderCampaignEditor(); }));
       return card;
     }));
   }
   $('addCamp').onclick = () => {
-    drafts.campaigns.campaigns.push({ id: newId(), name: '', start: '', end: '', goalDollars: '', goalDonors: '', overview: '', audience: '', funds: [] });
+    drafts.campaigns.campaigns.push({ id: newId(), name: '', start: '', end: '', goalDollars: '', goalDonors: '', overview: '', audience: '', funds: [], links: [] });
     markDirtyKey('campaigns'); renderCampaignEditor();
   };
 
