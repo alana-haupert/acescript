@@ -31,7 +31,7 @@ const db = configured && window.supabase
   : null;
 
 function status(t) { $('status').textContent = t; }
-function markDirty() { dirty = true; $('draftBar').hidden = false; }
+function markDirty() { dirty = true; $('draftBar').hidden = section !== 'scripts'; }
 function clearDirty() { dirty = false; $('draftBar').hidden = true; }
 function note(text, button) {
   $('updateNote').hidden = !text;
@@ -257,11 +257,22 @@ $('adminAsk').onchange = () => { $('firstask').value = $('adminAsk').value; $('f
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); $(x.dataset.tab).hidden = !on; });
-  // The campaign / first-ask picker and script draft bar only apply to the script tabs.
-  const scriptTab = ['tabAsk', 'tabResp', 'tabFlow', 'tabLib'].includes(t.dataset.tab);
-  document.querySelector('.pickRow').hidden = !scriptTab;
-  if (!scriptTab) $('draftBar').hidden = true; else $('draftBar').hidden = !dirty;
 });
+
+// Supervisor tools sections. "Call scripts" holds the script tabs; the others are one panel each.
+const SECTIONS = { scripts: null, schedule: 'tabSched', campaigns: 'tabCamp', planned: 'tabPG', announcement: 'tabHome', people: 'tabPeople' };
+let section = 'scripts';
+function showSection(sec) {
+  section = sec in SECTIONS ? sec : section;
+  const scripts = section === 'scripts';
+  document.querySelectorAll('.secBtn').forEach(b => b.dataset.sec === section ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+  $('scriptTabs').hidden = !scripts;
+  document.querySelector('.pickRow').hidden = !scripts;
+  $('draftBar').hidden = !scripts || !dirty;
+  const activeTab = document.querySelector('#scriptTabs .tab[aria-selected=true]');
+  for (const id of ['tabAsk', 'tabResp', 'tabFlow', 'tabLib']) $(id).hidden = !scripts || activeTab?.dataset.tab !== id;
+  for (const [k, id] of Object.entries(SECTIONS)) if (id) $(id).hidden = k !== section;
+}
 
 // Typing in any editor counts as a draft, so the 30-second refresh won't wipe it.
 const draftFields = ['scriptname', 'editor', 'responseEditor', 'flowTitle', 'flowText'];
@@ -559,7 +570,7 @@ function route() {
   document.querySelector('.footer').hidden = !signedIn || key !== 'call';
   for (const [k, id] of Object.entries(NAV)) markCurrent(id, signedIn && k === key);
   if (!signedIn) return;
-  if (key === 'supervisor') syncAdminPick();
+  if (key === 'supervisor') { syncAdminPick(); showSection(sub || section); }
   const cues = key === 'planned-giving' && sub === 'cues';
   $('pgInfo').hidden = cues;
   $('pgCues').hidden = !cues;

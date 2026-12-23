@@ -12,7 +12,7 @@
   const FOUNDERS = ['alana.haupert@usu.edu', 'jonathan.young@usu.edu'];
   const ROLE_NAMES = { caller: 'Caller', lead: 'Lead', supervisor: 'Supervisor' };
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const KEYS = ['schedule', 'campaigns', 'announcement'];
+  const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving'];
 
   const store = {};          // key -> { data, at } as last loaded / published
   const drafts = {};         // key -> supervisor's working copy
@@ -77,6 +77,7 @@
     authMsg('');
     setSupervisor(me.role === 'supervisor');
     $('navSup').hidden = me.role !== 'supervisor';
+    document.querySelectorAll('.supOnly').forEach(e => { e.hidden = me.role !== 'supervisor'; });
     $('whoName').textContent = (me.name || me.email) + ' · ' + (ROLE_NAMES[me.role] || me.role);
     route();
     await refresh({ force: true });
@@ -145,6 +146,21 @@
         }))
       };
     }
+    if (key === 'planned_giving') {
+      const base = window.PG_DEFAULT || {};
+      const src = Object.keys(d).length ? d : base;
+      const str = k => typeof src[k] === 'string' ? src[k] : (base[k] || '');
+      const arr = (k, f) => (Array.isArray(src[k]) ? src[k] : []).filter(isObj).map(f);
+      const strs = k => (Array.isArray(src[k]) ? src[k] : []).map(String);
+      return {
+        siteUrl: str('siteUrl'), siteText: str('siteText'), whatIs: str('whatIs'), oneLiner: str('oneLiner'),
+        typesIntro: str('typesIntro'), alreadyIncluded: str('alreadyIncluded'), cuesIntro: str('cuesIntro'),
+        types: arr('types', t => ({ name: t.name || '', desc: t.desc || '', why: t.why || '' })),
+        dos: strs('dos'), donts: strs('donts'),
+        cues: arr('cues', c => ({ hear: c.hear || '', say: c.say || '' })),
+        responses: arr('responses', r => ({ title: r.title || '', text: r.text || '' }))
+      };
+    }
     return { text: typeof d.text === 'string' ? d.text : '' };
   }
   const data = key => store[key]?.data || normalize(key, null);
@@ -178,6 +194,7 @@
 
   function validate(key, d) {
     const out = [];
+    if (key === 'planned_giving' && d.siteUrl && !/^https:\/\/\S+$/.test(d.siteUrl)) out.push('The website link must start with https://.');
     if (key === 'campaigns') d.campaigns.forEach((c, i) => {
       if (!c.name.trim()) out.push(`Campaign ${i + 1} needs a name.`);
       if (c.start && c.end && c.end < c.start) out.push(`${c.name || 'Campaign ' + (i + 1)} ends before it starts.`);
@@ -403,6 +420,86 @@
     if (contentError) $('campList').prepend(setupNote());
   }
 
+  /* ---------- Planned giving pages ---------- */
+  // Text with the planned giving site's address turned into links.
+  function linked(tag, cls, text, pg) {
+    const e = el(tag, cls);
+    let host = '';
+    try { host = new URL(pg.siteUrl).host.replace(/^www\./, ''); } catch (err) { /* no link */ }
+    const parts = host ? String(text).split(host) : [String(text)];
+    parts.forEach((part, i) => {
+      if (i) { const a = el('a', null, host); a.href = pg.siteUrl; a.target = '_blank'; a.rel = 'noopener'; e.append(a); }
+      e.append(document.createTextNode(part));
+    });
+    return e;
+  }
+  function card(title, ...kids) { const c = el('div', 'card'); if (title) c.append(el('h2', null, title)); c.append(...kids.filter(Boolean)); return c; }
+
+  function renderPlanned() {
+    const pg = data('planned_giving');
+    let host = 'the planned giving site';
+    try { host = new URL(pg.siteUrl).host.replace(/^www\./, ''); } catch (err) { /* keep default */ }
+    $('pgHeadLink').href = pg.siteUrl || '#';
+    $('pgHeadLink').textContent = host;
+
+    const info = [];
+    if (pg.siteUrl) {
+      const site = el('div', 'card pgSite');
+      const txt = el('div'); txt.append(el('h2', null, 'USU’s planned giving site'));
+      if (pg.siteText) txt.append(linked('p', null, pg.siteText, pg));
+      const a = el('a', 'control primary', 'Open ' + host + ' ↗'); a.href = pg.siteUrl; a.target = '_blank'; a.rel = 'noopener';
+      site.append(txt, a);
+      info.push(site);
+    }
+    if (pg.whatIs || pg.oneLiner) {
+      const one = pg.oneLiner ? el('p') : null;
+      if (one) one.append(el('strong', null, 'In one sentence for a call: '), document.createTextNode('“' + pg.oneLiner + '”'));
+      info.push(card('What is planned giving?', pg.whatIs ? linked('p', 'prose', pg.whatIs, pg) : null, one));
+    }
+    const types = pg.types.filter(t => t.name || t.desc);
+    if (types.length) {
+      const grid = el('div', 'pgGrid');
+      types.forEach(t => {
+        const it = el('div', 'pgItem');
+        it.append(el('h3', null, t.name));
+        if (t.desc) it.append(linked('p', null, t.desc, pg));
+        if (t.why) it.append(el('p', 'pgWhy', 'Why people like it: ' + t.why));
+        grid.append(it);
+      });
+      info.push(card('Common ways people make a planned gift', pg.typesIntro ? linked('p', 'hint', pg.typesIntro, pg) : null, grid));
+    }
+    if (pg.alreadyIncluded) info.push(card('If they’ve already included USU', linked('p', 'prose', pg.alreadyIncluded, pg)));
+    if (pg.dos.length || pg.donts.length) {
+      const two = el('div', 'twoList');
+      [['Do', pg.dos], ['Don’t', pg.donts]].forEach(([h, list]) => {
+        const col = el('div'); col.append(el('h3', null, h));
+        const ul = el('ul'); list.filter(Boolean).forEach(x => ul.append(linked('li', null, x, pg)));
+        col.append(ul); two.append(col);
+      });
+      const c = card('Your role on the call', two); c.classList.add('pgRules');
+      info.push(c);
+    }
+    $('pgInfo').replaceChildren(...info);
+
+    const cues = [];
+    cues.push(card('When to bring up planned giving', pg.cuesIntro ? linked('p', null, pg.cuesIntro, pg) : null));
+    const list = el('div', 'cueList');
+    pg.cues.filter(c => c.hear || c.say).forEach(c => {
+      const row = el('div', 'cue');
+      const hear = el('div', 'cueHear'); hear.append(el('span', 'cueLabel', 'You hear'), document.createTextNode(c.hear));
+      const say = linked('div', 'cueSay', c.say, pg); say.prepend(el('span', 'cueLabel', 'You could say'));
+      row.append(hear, say); list.append(row);
+    });
+    cues.push(list);
+    const resp = pg.responses.filter(r => r.title || r.text);
+    if (resp.length) {
+      const grid = el('div', 'pgGrid');
+      resp.forEach(r => { const it = el('div', 'pgItem'); it.append(el('h3', null, r.title), linked('p', null, r.text, pg)); grid.append(it); });
+      cues.push(card('How they might respond', grid));
+    }
+    $('pgCues').replaceChildren(...cues);
+  }
+
   /* ---------- Home page ---------- */
   function renderHome() {
     const hour = new Date().getHours();
@@ -541,6 +638,46 @@
     markDirtyKey('campaigns'); renderCampaignEditor();
   };
 
+  function renderPlannedEditor() {
+    const d = drafts.planned_giving; if (!d) return;
+    const dirtyNow = () => markDirtyKey('planned_giving');
+    const redraw = () => { dirtyNow(); renderPlannedEditor(); };
+    const sec = (title, hint, ...kids) => { const c = el('div', 'card'); c.append(el('h3', null, title)); if (hint) c.append(el('p', 'hint', hint)); c.append(...kids); return c; };
+    const listEditor = (arr, fields, blank, what) => {
+      const wrap = el('div');
+      arr.forEach((item, i) => {
+        const row = el('div', 'listEdit');
+        fields.forEach(([k, label, type, rows]) => row.append(field(label, type, item[k], v => { item[k] = v; dirtyNow(); }, { rows, cls: type === 'textarea' ? 'wideField' : null })));
+        row.append(smallBtn('✕', 'danger', () => { arr.splice(i, 1); redraw(); }, 'Remove ' + what + ' ' + (i + 1)));
+        wrap.append(row);
+      });
+      wrap.append(smallBtn('+ Add ' + what, '', () => { arr.push({ ...blank }); redraw(); }));
+      return wrap;
+    };
+    $('pgEdit').replaceChildren(
+      sec('Planned giving website', null,
+        field('Website link', 'url', d.siteUrl, v => { d.siteUrl = v.trim(); dirtyNow(); }, { placeholder: 'https://www.usugiftlegacy.org/' }),
+        field('Text next to the button', 'textarea', d.siteText, v => { d.siteText = v; dirtyNow(); }, { rows: 2 })),
+      sec('Basics page', null,
+        field('What is planned giving?', 'textarea', d.whatIs, v => { d.whatIs = v; dirtyNow(); }, { rows: 4 }),
+        field('In one sentence for a call', 'textarea', d.oneLiner, v => { d.oneLiner = v; dirtyNow(); }, { rows: 2 }),
+        field('Intro above the gift types', 'textarea', d.typesIntro, v => { d.typesIntro = v; dirtyNow(); }, { rows: 2 })),
+      sec('Gift types', 'Each one shows as a box on the basics page.',
+        listEditor(d.types, [['name', 'Name', 'text'], ['desc', 'Description', 'textarea', 3], ['why', 'Why people like it', 'textarea', 2]], { name: '', desc: '', why: '' }, 'gift type')),
+      sec('If they’ve already included USU', null,
+        field('What to say', 'textarea', d.alreadyIncluded, v => { d.alreadyIncluded = v; dirtyNow(); }, { rows: 3 })),
+      sec('Your role on the call', 'One point per line.',
+        field('Do', 'textarea', d.dos.join('\n'), v => { d.dos = lines(v); dirtyNow(); }, { rows: 5 }),
+        field('Don’t', 'textarea', d.donts.join('\n'), v => { d.donts = lines(v); dirtyNow(); }, { rows: 5 })),
+      sec('Cues page', null,
+        field('Intro', 'textarea', d.cuesIntro, v => { d.cuesIntro = v; dirtyNow(); }, { rows: 3 })),
+      sec('Cues: what callers hear, and what they could say', null,
+        listEditor(d.cues, [['hear', 'You hear', 'textarea', 2], ['say', 'You could say', 'textarea', 4]], { hear: '', say: '' }, 'cue')),
+      sec('How they might respond', null,
+        listEditor(d.responses, [['title', 'Response', 'text'], ['text', 'What to say', 'textarea', 3]], { title: '', text: '' }, 'response'))
+    );
+  }
+
   function renderAnnouncementEditor() {
     if (!drafts.announcement) return;
     $('announceIn').value = drafts.announcement.text;
@@ -551,6 +688,7 @@
     if (!supervisor) return;
     renderScheduleEditor();
     renderCampaignEditor();
+    renderPlannedEditor();
     renderAnnouncementEditor();
   }
 
@@ -559,11 +697,13 @@
     renderHome();
     renderSchedule();
     renderCampaigns();
+    renderPlanned();
     // Don't redraw an editor someone is typing in.
     if (supervisor) {
       if (!dirtyKeys.has('schedule')) renderScheduleEditor();
       if (!dirtyKeys.has('campaigns')) renderCampaignEditor();
       if (!dirtyKeys.has('announcement')) renderAnnouncementEditor();
+      if (!dirtyKeys.has('planned_giving')) renderPlannedEditor();
     }
   }
 

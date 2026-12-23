@@ -29,12 +29,13 @@ Everything on the site requires signing in.
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | Page layout: sign-in, home, calling guide, schedule, campaigns, planned giving and supervisor tools. The planned giving wording is written directly here |
+| `index.html` | Page layout: sign-in, home, calling guide, schedule, campaigns, planned giving and supervisor tools |
 | `css/style.css` | Styling |
 | `js/config.js` | Supabase project URL and **publishable** key, refresh interval |
 | `js/script-default.js` | Built-in default call script (fallback wording and branching) |
 | `js/app.js` | Calling guide, supervisor script tools, page routing |
-| `js/portal.js` | Sign-in and roles, home page, schedule, campaign info, announcement, People |
+| `js/portal.js` | Sign-in and roles, home page, schedule, campaign info, planned giving, announcement, People |
+| `js/planned-giving-default.js` | Starting planned giving wording, used until supervisors publish their own |
 | `supabase/migrations/` | SQL that sets up the tables and access rules |
 | `supabase/functions/staff-admin/` | Server function that adds people, resets passwords and removes accounts |
 | `images/usu-logo-white.png` | USU wordmark in the header |
@@ -61,7 +62,7 @@ git commit -m "Describe the change"
 git push
 ```
 
-Day-to-day changes (scripts, schedule, campaign info, announcement, people) do **not** need a code change.
+Day-to-day changes (scripts, schedule, campaign info, planned giving, announcement, people) do **not** need a code change.
 Supervisors make them in **Supervisor tools** on the live site, and they're saved to Supabase.
 
 ## Supabase (shared backend)
@@ -69,7 +70,7 @@ Supervisors make them in **Supervisor tools** on the live site, and they're save
 Tables in the Supabase project set in `js/config.js`:
 
 - `campaign_library`: the call scripts, a single row with `id = 1`. Signed-in staff read it; supervisors write it.
-- `ace_content`: one row each for `schedule`, `campaigns` and `announcement` (JSON). Staff read; supervisors write.
+- `ace_content`: one row each for `schedule`, `campaigns`, `planned_giving` and `announcement` (JSON). Staff read; supervisors write.
 - `ace_staff`: one row per person, with their email, name and role (`caller`, `lead`, `supervisor`).
 - `ace_settings`: supervisor-only settings (the starting password).
 - `supervisors`: the original supervisor list, still honoured.

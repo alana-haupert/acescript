@@ -197,3 +197,21 @@ header{flex-wrap:wrap;row-gap:10px}
 .startPw{display:grid;grid-template-columns:minmax(0,360px) auto;justify-content:start;gap:12px;align-items:end}
 .startPw .control{margin-bottom:1px;padding:11px 16px}
 @media(max-width:900px){.startPw{grid-template-columns:1fr}}
+/* Supervisor tools sections */
+.secNav{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+.secBtn{display:block;background:white;border:1px solid #cad7df;border-radius:14px;padding:13px 15px;text-decoration:none;color:var(--navy);transition:.15s}
+.secBtn:hover,.secBtn:focus-visible{border-color:#537b98;background:#f4f8fb}
+.secBtn strong{display:block;font-size:15px}
+.secBtn span{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
+.secBtn[aria-current]{background:var(--navy);border-color:var(--navy);color:white}
+.secBtn[aria-current] span{color:#c6d5e2}
+.editLink{display:inline-block;text-decoration:none;margin-bottom:12px}
+.findMe .editLink{display:block;text-align:center}
+.findMe .editLink[hidden]{display:none}
+@media(max-width:900px){.secNav{grid-template-columns:1fr 1fr}}
+.listEdit{display:grid;grid-template-columns:1fr 1.6fr auto;gap:10px;align-items:start;border:1px solid #e3eaef;border-radius:10px;padding:2px 12px 12px;margin:8px 0}
+.listEdit:has(> div:nth-child(3):not(:last-child)){grid-template-columns:200px 1.4fr 1fr auto}
+.listEdit .control{margin-top:36px}
+.admin .listEdit textarea,.admin #pgEdit textarea{min-height:0}
+#pgEdit .card h3{margin:0 0 4px}
+@media(max-width:900px){.listEdit,.listEdit:has(> div:nth-child(3):not(:last-child)){grid-template-columns:1fr}.listEdit .control{margin-top:0;justify-self:start}}
