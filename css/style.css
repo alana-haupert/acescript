@@ -338,3 +338,12 @@ header{flex-wrap:wrap;row-gap:10px}
 .weekBar .btnRow{margin-top:8px}
 @media(max-width:760px){.weekPick{grid-template-columns:1fr}.weekLabel{width:100%}}
 .repBy{margin:2px 0 0!important;font-size:15px;color:var(--ink)!important}
+.repWeek{margin-bottom:16px}
+.repWeek>summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer;list-style:none;background:white;border:1px solid #dce4e9;border-radius:12px;padding:12px 18px;margin-bottom:12px}
+.repWeek>summary::-webkit-details-marker{display:none}
+.repWeek>summary::before{content:'▸';color:var(--muted);font-size:14px}
+.repWeek[open]>summary::before{content:'▾'}
+.repWeek>summary h3{margin:0;font-size:17px}
+.repWeek>summary .hint{margin:0}
+.repWeek>.repCard{margin-left:18px}
+@media(max-width:760px){.repWeek>.repCard{margin-left:0}}

@@ -1220,7 +1220,7 @@
     $('repListStatus').textContent = '';
     repCountUnread();
     if (!rows.length) { $('repList').replaceChildren(el('p', 'emptyNote card', $('repUnreadOnly').checked ? 'No unread reports.' : 'No shift reports yet.')); return; }
-    $('repList').replaceChildren(...rows.map(r => {
+    const cards = rows.map(r => {
       const c = el('div', 'card repCard' + (r.reviewed_at ? '' : ' unread'));
       const head = el('div', 'cardHead');
       const title = el('div');
@@ -1258,7 +1258,23 @@
         c.append(list);
       }
       if (r.notes) { const n = el('div', 'repNotesOut'); n.append(el('strong', null, 'Notes'), el('p', 'prose', r.notes)); c.append(n); }
-      return c;
+      return { card: c, week: weekKey(r.shift_date), unread: !r.reviewed_at };
+    });
+    // One week: a plain list. More than one: a section per week (Monday to Sunday), newest first.
+    // The newest week and any week with unread reports start open.
+    const weeks = [...new Set(cards.map(x => x.week))];
+    if (weeks.length < 2) { $('repList').replaceChildren(...cards.map(x => x.card)); return; }
+    $('repList').replaceChildren(...weeks.map((wk, i) => {
+      const inWeek = cards.filter(x => x.week === wk);
+      const nUnread = inWeek.filter(x => x.unread).length;
+      const sec = el('details', 'repWeek');
+      sec.open = i === 0 || nUnread > 0;
+      const sum = el('summary');
+      sum.append(el('h3', null, (wk === weekKey(new Date()) ? 'This week: ' : 'Week of ') + weekRange(wk)),
+        el('span', 'hint', inWeek.length + ' report' + (inWeek.length === 1 ? '' : 's')));
+      if (nUnread) sum.append(el('span', 'statusPill now', nUnread + ' unread'));
+      sec.append(sum, ...inWeek.map(x => x.card));
+      return sec;
     }));
   }
   $('repUnreadOnly').onchange = loadReports;
