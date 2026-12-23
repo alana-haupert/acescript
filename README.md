@@ -13,7 +13,7 @@ Everything on the site requires signing in.
 | Level | What they can do |
 | --- | --- |
 | Caller | View everything: home, calling guide, schedule, campaigns, planned giving |
-| Lead | Same as a caller (view only) |
+| Lead | Same as a caller, plus the Shift report page: mark who was on time, late or a no-show and leave notes for supervisors |
 | Supervisor | Also edit scripts, the schedule, campaign info and planned giving and the training page, post home page announcements, and add, reset or remove people |
 
 - Founding supervisors, always supervisors: alana.haupert@usu.edu and jonathan.young@usu.edu.
@@ -73,6 +73,7 @@ Tables in the Supabase project set in `js/config.js`:
 - `ace_content`: one row each for `schedule`, `campaigns`, `planned_giving`, `links` and `announcement` (JSON; `links` holds the Training page and is created the first time it is published; announcements are a list of posts, each with an optional end date and pin). Staff read; supervisors write.
 - `ace_staff`: one row per person, with their email, name and role (`caller`, `lead`, `supervisor`).
 - `ace_settings`: supervisor-only settings (the starting password).
+- `ace_shift_reports`: shift reports from leads (attendance and notes). Leads see and update their own; supervisors read them all in Supervisor tools → Shift reports and mark them read.
 - `supervisors`: the original supervisor list, still honoured.
 
 The key in `js/config.js` is public by design. Never put a service-role or secret key in this repo.

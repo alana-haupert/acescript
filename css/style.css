@@ -240,3 +240,46 @@ header{flex-wrap:wrap;row-gap:10px}
 .linkEdit .cardHead .btnRow{margin:0}
 .linkEditGrid{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:0 12px}.linkEditGrid>*{min-width:0}.linkEditGrid input{width:100%}
 @media(max-width:760px){.linkEditGrid{grid-template-columns:1fr}}
+
+/* Shift reports */
+.reportNote{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#f2faff;border-color:#b3e2f5}
+.reportNote p{margin:0;font-weight:600}
+.reportNote a{text-decoration:none}
+.reportPick{display:grid;grid-template-columns:220px 1fr;gap:16px}
+.reportPick label,#reportView h2 label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
+#reportView h2 label{font-size:20px;margin:0 0 8px}
+.reportPick input,.reportPick select,.repNotes,.repRow input:not([type=radio]){width:100%;border:1px solid #cbd7df;border-radius:8px;padding:10px;font:inherit;background:white}
+.repLoaded{margin:10px 0 0}.repLoaded:empty{display:none}
+.repRow{display:grid;grid-template-columns:minmax(140px,1fr) auto 100px minmax(160px,1.3fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #e3eaef}
+.repRow:first-child{border-top:0}
+.repRow>*{min-width:0}
+.repRow .repMins[hidden]{display:block!important;visibility:hidden}
+.repWho .hint{font-size:13px;margin:0}
+.seg{display:inline-flex;border:1px solid #cad7df;border-radius:999px;overflow:hidden}
+.segOpt{position:relative;display:flex;align-items:center;gap:0;padding:7px 13px;font-size:14px;font-weight:650;cursor:pointer;color:var(--navy);border-left:1px solid #cad7df}
+.segOpt:first-child{border-left:0}
+.segOpt input{position:absolute;opacity:0;pointer-events:none}
+.segOpt:has(input:checked).present{background:#e3f4ea;color:#1d6b3e}
+.segOpt:has(input:checked).late{background:#fff1d6;color:#8a5a00}
+.segOpt:has(input:checked).absent{background:#fbe3e0;color:#a3362b}
+.segOpt:has(input:focus-visible){outline:3px solid var(--gold);outline-offset:-3px}
+#repAddPerson{margin-top:12px}
+.repMineRow{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-top:1px solid #e3eaef}
+.repMineRow:first-child{border-top:0}
+.repMineRow .hint{margin:0;font-size:13px}
+.secBtn .repBadge{display:inline-block;width:auto;background:#a3362b;color:white;border-radius:999px;font-size:12px;padding:0 8px;margin-left:4px;vertical-align:2px}
+.repCard.unread{border-left:5px solid var(--gold)}
+.repCard h3{margin:0 0 2px}
+.repCard .hint{margin:0}
+.repCard .cardHead .btnRow{margin:0;flex-wrap:nowrap}
+.repAtt{display:grid;gap:6px;margin-top:6px}
+.repAttRow{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.repName{font-weight:650;min-width:140px}
+.repPill{font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;background:#eef1f4;color:var(--muted)}
+.repPill.present{background:#e3f4ea;color:#1d6b3e}
+.repPill.late{background:#fff1d6;color:#8a5a00}
+.repPill.absent{background:#fbe3e0;color:#a3362b}
+.repAttNote{color:var(--muted);font-size:14px}
+.repNotesOut{margin-top:12px;border-top:1px solid #e3eaef;padding-top:10px}
+.repNotesOut p{margin:4px 0 0;white-space:pre-line}
+@media(max-width:760px){.reportPick{grid-template-columns:1fr}.repRow{grid-template-columns:1fr 1fr}.repWho,.repRow .seg,.repNote{grid-column:1/-1}.repCard .cardHead{flex-direction:column}}

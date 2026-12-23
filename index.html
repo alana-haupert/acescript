@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223e">
+<link rel="stylesheet" href="css/style.css?v=20261223f">
 </head>
 <body>
 <header>
@@ -14,7 +14,7 @@
     <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>Caller Portal</small></span>
   </a>
   <div class="headRight" id="headRight" hidden>
-    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
+    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift report</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
     <div class="who"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign out</button></div>
   </div>
 </header>
@@ -55,6 +55,10 @@
     <div class="cardHead"><h2 id="annTitle">Announcements</h2><a class="linkBtn supOnly" href="#supervisor/announcement" hidden>✎ Post an announcement</a></div>
     <div id="homeAnnounceList"></div>
   </section>
+  <div class="card reportNote leadOnly" id="homeReport" hidden>
+    <p id="homeReportText">Leading a shift? Record who came and leave notes for the supervisors.</p>
+    <a class="control primary" id="homeReportLink" href="#report">Send a shift report →</a>
+  </div>
   <div class="homeGrid">
     <div class="card">
       <div class="cardHead"><h2>Today's shifts</h2><a class="linkBtn" href="#schedule">Full schedule →</a></div>
@@ -189,6 +193,40 @@
   <div id="linkList"></div>
 </section>
 
+<section id="reportView" class="sitePage" hidden aria-labelledby="reportTitle">
+  <div class="adminHead">
+    <div>
+      <div class="eyebrow">For leads</div>
+      <h1 id="reportTitle">Shift report</h1>
+      <p class="hint">Record who came to your shift and anything the supervisors should know. They see it as soon as you send it.</p>
+    </div>
+    <a class="control supOnly editLink" href="#supervisor/reports" hidden>Read shift reports →</a>
+  </div>
+  <div class="card">
+    <div class="reportPick">
+      <div><label for="repDate">Date</label><input id="repDate" type="date"></div>
+      <div><label for="repShift">Shift</label><select id="repShift"></select></div>
+    </div>
+    <p class="hint repLoaded" id="repLoaded"></p>
+  </div>
+  <div class="card">
+    <h2>Attendance</h2>
+    <p class="hint">Everyone starts as on time. Change anyone who was late or didn't come.</p>
+    <div id="repPeople"></div>
+    <button class="control" id="repAddPerson" type="button">+ Add someone not on the schedule</button>
+  </div>
+  <div class="card">
+    <h2><label for="repNotes">Notes for the supervisors</label></h2>
+    <textarea id="repNotes" class="repNotes" rows="5" maxlength="4000" placeholder="Anything they should know: problems, great calls, equipment issues, who left early…"></textarea>
+    <div class="btnRow"><button class="control primary" id="repSend" type="button">Send report</button></div>
+    <p class="pubStatus" id="repStatus" role="status"></p>
+  </div>
+  <div class="card">
+    <h2>Your recent reports</h2>
+    <div id="repMine"></div>
+  </div>
+</section>
+
 <section id="adminView" class="admin adminPage" hidden aria-labelledby="adminTitle">
   <div class="adminHead">
     <div>
@@ -207,6 +245,7 @@
       <a class="secBtn" href="#supervisor/planned" data-sec="planned"><strong>Planned giving</strong><span>Basics, gift types and caller cues</span></a>
       <a class="secBtn" href="#supervisor/announcement" data-sec="announcement"><strong>Announcements</strong><span>Post messages to the home page</span></a>
       <a class="secBtn" href="#supervisor/training" data-sec="training"><strong>Training</strong><span>Training sites and courses</span></a>
+      <a class="secBtn" href="#supervisor/reports" data-sec="reports"><strong>Shift reports <span class="repBadge" id="repBadge" hidden></span></strong><span>Attendance and notes from leads</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
@@ -381,6 +420,15 @@
       </div>
     </div>
 
+    <div class="secPanel" id="tabReports" hidden>
+      <div class="card">
+        <div class="cardHead"><h2>Shift reports</h2><label class="check"><input id="repUnreadOnly" type="checkbox"> Only show unread</label></div>
+        <p class="hint">What leads sent after their shifts, newest first. A report becomes unread again if the lead changes it.</p>
+        <p class="pubStatus" id="repListStatus" role="status"></p>
+      </div>
+      <div id="repList"></div>
+    </div>
+
     <div class="secPanel" id="tabPeople" hidden>
       <div class="card">
         <h2>Starting password</h2>
@@ -415,10 +463,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223e"></script>
-<script src="js/script-default.js?v=20261223e"></script>
-<script src="js/app.js?v=20261223e"></script>
-<script src="js/planned-giving-default.js?v=20261223e"></script>
-<script src="js/portal.js?v=20261223e"></script>
+<script src="js/config.js?v=20261223f"></script>
+<script src="js/script-default.js?v=20261223f"></script>
+<script src="js/app.js?v=20261223f"></script>
+<script src="js/planned-giving-default.js?v=20261223f"></script>
+<script src="js/portal.js?v=20261223f"></script>
 </body>
 </html>

@@ -76,12 +76,13 @@
   }
 
   async function enter(user, info) {
-    me = { email: (user.email || '').toLowerCase(), role: info.role, name: info.name || '' };
+    me = { id: user.id, email: (user.email || '').toLowerCase(), role: info.role, name: info.name || '' };
     window.aceUser = me;
     authMsg('');
     setSupervisor(me.role === 'supervisor');
     $('navSup').hidden = me.role !== 'supervisor';
     document.querySelectorAll('.supOnly').forEach(e => { e.hidden = me.role !== 'supervisor'; });
+    document.querySelectorAll('.leadOnly').forEach(e => { e.hidden = !['lead', 'supervisor'].includes(me.role); });
     $('whoName').textContent = (me.name || me.email) + ' · ' + (ROLE_NAMES[me.role] || me.role);
     route();
     await refresh({ force: true });
@@ -818,6 +819,7 @@
     renderCampaigns();
     renderPlanned();
     renderLinks();
+    if (!$('reportView').hidden) renderReportPage();
     // Don't redraw an editor someone is typing in.
     if (supervisor) {
       if (!dirtyKeys.has('schedule')) renderScheduleEditor();
@@ -927,11 +929,210 @@
     } catch (err) { peopleStatus(err.message); $('tempPw').hidden = true; }
   };
 
+  /* ---------- Shift reports ---------- */
+  const STATUS = { present: 'On time', late: 'Late', absent: 'No-show' };
+  const isLead = () => ['lead', 'supervisor'].includes(me?.role);
+  let repShifts = [];        // shifts offered for the chosen date
+  let repRows = [];          // attendance being edited
+  let repLoadedFor = '';     // date|shift the form was last filled for
+  let unread = 0;
+  let repPicked = false;     // the lead chose a shift themselves
+
+  const shiftKey = s => s ? (s.label || 'Shift') + '|' + (s.time || '') : 'other';
+  const shiftName = s => s ? [s.label || 'Shift', s.time].filter(Boolean).join(' · ') : 'Other shift (not on the schedule)';
+  const dayOf = ymdStr => { const d = parseYmd(ymdStr); return d ? DAYS[(d.getDay() + 6) % 7] : ''; };
+  const longDate = s => { const d = parseYmd(s); return d ? d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : s; };
+  function tally(att) {
+    const c = { present: 0, late: 0, absent: 0 };
+    (att || []).forEach(a => { if (c[a.status] != null) c[a.status]++; });
+    return [c.present + ' on time', c.late + ' late', c.absent + ' no-show'].join(' · ');
+  }
+  function statusText(a) { return a.status === 'late' && a.minutes ? 'Late ' + a.minutes + ' min' : (STATUS[a.status] || a.status); }
+
+  function repFillShifts() {
+    const date = $('repDate').value;
+    const day = data('schedule').days.find(d => d.day === dayOf(date));
+    repShifts = day ? day.sessions : [];
+    const sel = $('repShift'), prev = sel.value;
+    sel.replaceChildren(...repShifts.map((s, i) => new Option(shiftName(s), String(i))), new Option(shiftName(null), 'other'));
+    // Default to a shift I lead that day, otherwise the first one.
+    const mine = repShifts.findIndex(s => me?.name && entry(s.lead).person.toLowerCase() === me.name.split(' ')[0].toLowerCase());
+    sel.value = repPicked && [...sel.options].some(o => o.value === prev) ? prev : String(mine >= 0 ? mine : repShifts.length ? 0 : 'other');
+  }
+  const repShift = () => $('repShift').value === 'other' ? null : repShifts[+$('repShift').value];
+
+  async function repLoad() {
+    const date = $('repDate').value, s = repShift();
+    repLoadedFor = date + '|' + shiftKey(s);
+    repRows = (s ? s.callers : []).map(c => ({ name: entry(c).person, hint: entry(c).range, status: 'present', minutes: '', note: '' }));
+    $('repNotes').value = '';
+    $('repLoaded').textContent = '';
+    $('repStatus').textContent = '';
+    if (db && date) {
+      const { data: row } = await db.from('ace_shift_reports').select('attendance,notes,updated_at,reviewed_at')
+        .eq('shift_date', date).eq('shift_key', shiftKey(s)).eq('lead_id', me.id).maybeSingle();
+      if (row && repLoadedFor === date + '|' + shiftKey(s)) {
+        repRows = (row.attendance || []).map(a => ({ name: a.name || '', hint: a.hint || '', status: a.status || 'present', minutes: a.minutes || '', note: a.note || '' }));
+        $('repNotes').value = row.notes || '';
+        $('repLoaded').textContent = 'You already sent this report (' + new Date(row.updated_at).toLocaleString() + (row.reviewed_at ? ', read by a supervisor' : '') + '). Sending again updates it.';
+      }
+    }
+    repDrawPeople();
+  }
+
+  function repDrawPeople() {
+    if (!repRows.length) { $('repPeople').replaceChildren(el('p', 'emptyNote', 'Nobody is listed for this shift. Add the people who were scheduled.')); return; }
+    $('repPeople').replaceChildren(...repRows.map((r, i) => {
+      const row = el('div', 'repRow');
+      const who = el('div', 'repWho');
+      if (r.added) {
+        const inp = el('input'); inp.value = r.name; inp.placeholder = 'Name'; inp.setAttribute('aria-label', 'Name of added person ' + (i + 1));
+        inp.oninput = () => { r.name = inp.value; };
+        who.append(inp);
+      } else {
+        who.append(el('strong', null, r.name));
+        if (r.hint) who.append(el('span', 'hint', ' ' + r.hint));
+      }
+      const seg = el('div', 'seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Attendance for ' + (r.name || 'this person'));
+      const group = 'rep_' + newId();
+      Object.entries(STATUS).forEach(([v, t]) => {
+        const lab = el('label', 'segOpt ' + v); const rb = el('input'); rb.type = 'radio'; rb.name = group; rb.value = v; rb.checked = r.status === v;
+        rb.onchange = () => { r.status = v; repDrawPeople(); };
+        lab.append(rb, document.createTextNode(t)); seg.append(lab);
+      });
+      const mins = el('input', 'repMins'); mins.type = 'number'; mins.min = '1'; mins.max = '600'; mins.placeholder = 'Min late';
+      mins.value = r.minutes; mins.hidden = r.status !== 'late'; mins.setAttribute('aria-label', 'Minutes late for ' + (r.name || 'this person'));
+      mins.oninput = () => { r.minutes = mins.value; };
+      const note = el('input', 'repNote'); note.placeholder = 'Note (optional)'; note.value = r.note; note.maxLength = 500;
+      note.setAttribute('aria-label', 'Note about ' + (r.name || 'this person'));
+      note.oninput = () => { r.note = note.value; };
+      row.append(who, seg, mins, note);
+      if (r.added) row.append(smallBtn('✕', 'danger', () => { repRows.splice(i, 1); repDrawPeople(); }, 'Remove ' + (r.name || 'this person')));
+      return row;
+    }));
+  }
+  $('repAddPerson').onclick = () => { repRows.push({ name: '', hint: '', status: 'present', minutes: '', note: '', added: true }); repDrawPeople(); $('repPeople').querySelector('.repRow:last-child input')?.focus(); };
+  $('repDate').onchange = () => { repPicked = false; repFillShifts(); repLoad(); };
+  $('repShift').onchange = () => { repPicked = true; repLoad(); };
+
+  $('repSend').onclick = async () => {
+    const date = $('repDate').value, s = repShift();
+    if (!date) { $('repStatus').textContent = 'Choose the date of the shift.'; return; }
+    const attendance = repRows.filter(r => r.name.trim()).map(r => ({
+      name: r.name.trim(), hint: r.hint || '', status: r.status,
+      minutes: r.status === 'late' && +r.minutes > 0 ? Math.round(+r.minutes) : null, note: r.note.trim()
+    }));
+    if (!attendance.length && !$('repNotes').value.trim()) { $('repStatus').textContent = 'Add at least one person or a note before sending.'; return; }
+    $('repSend').disabled = true;
+    $('repStatus').textContent = 'Sending…';
+    const { error } = await db.from('ace_shift_reports').upsert({
+      shift_date: date, shift_key: shiftKey(s), shift_label: shiftName(s), lead_id: me.id,
+      attendance, notes: $('repNotes').value.trim(), updated_at: new Date().toISOString()
+    }, { onConflict: 'shift_date,shift_key,lead_id' });
+    $('repSend').disabled = false;
+    if (error) { $('repStatus').textContent = /schema cache|does not exist/i.test(error.message) ? 'Shift reports aren’t set up in the database yet (see README.md).' : 'Could not send: ' + error.message; return; }
+    $('repStatus').textContent = 'Sent. The supervisors can see it now.';
+    $('repLoaded').textContent = 'Sent ' + new Date().toLocaleString() + '. Sending again updates it.';
+    repLoadMine();
+  };
+
+  async function repLoadMine() {
+    const { data: rows, error } = await db.from('ace_shift_reports').select('shift_date,shift_key,shift_label,attendance,updated_at,reviewed_at')
+      .eq('lead_id', me.id).order('shift_date', { ascending: false }).limit(10);
+    if (error) { $('repMine').replaceChildren(el('p', 'emptyNote', /schema cache|does not exist/i.test(error.message) ? 'Shift reports aren’t set up in the database yet.' : 'Could not load your reports.')); return; }
+    if (!rows.length) { $('repMine').replaceChildren(el('p', 'emptyNote', 'You haven’t sent any reports yet.')); return; }
+    $('repMine').replaceChildren(...rows.map(r => {
+      const line = el('div', 'repMineRow');
+      const open = el('button', 'linkBtn', longDate(r.shift_date) + ' · ' + r.shift_label); open.type = 'button';
+      open.onclick = async () => {
+        $('repDate').value = r.shift_date; repFillShifts();
+        const i = repShifts.findIndex(s => shiftKey(s) === r.shift_key);
+        $('repShift').value = i >= 0 ? String(i) : 'other';
+        repPicked = true;
+        await repLoad(); window.scrollTo(0, 0);
+      };
+      line.append(open, el('span', 'hint', tally(r.attendance) + ' · ' + (r.reviewed_at ? 'Read by a supervisor' : 'Not read yet')));
+      return line;
+    }));
+  }
+
+  function renderReportPage() {
+    if (!isLead() || !db) return;
+    if (!$('repDate').value) $('repDate').value = ymd(new Date());
+    repFillShifts();
+    const want = $('repDate').value + '|' + shiftKey(repShift());
+    if (want !== repLoadedFor) repLoad();
+    repLoadMine();
+  }
+
+  // Supervisors: unread count, and the list.
+  function showUnread(n) {
+    unread = n;
+    $('repBadge').hidden = !n; $('repBadge').textContent = n;
+    if (me?.role === 'supervisor') {
+      $('homeReportText').textContent = n ? 'You have ' + n + ' unread shift report' + (n === 1 ? '' : 's') + ' from leads.' : 'No unread shift reports. Leading a shift yourself? You can send one too.';
+      $('homeReportLink').textContent = n ? 'Read shift reports →' : 'Send a shift report →';
+      $('homeReportLink').href = n ? '#supervisor/reports' : '#report';
+    }
+  }
+  async function repCountUnread() {
+    if (!supervisor || !db) return;
+    const { count, error } = await db.from('ace_shift_reports').select('id', { count: 'exact', head: true }).is('reviewed_at', null);
+    if (!error) showUnread(count || 0);
+  }
+
+  async function loadReports() {
+    if (!supervisor || !db) return;
+    let q = db.from('ace_shift_reports').select('*').order('shift_date', { ascending: false }).order('updated_at', { ascending: false }).limit(100);
+    if ($('repUnreadOnly').checked) q = q.is('reviewed_at', null);
+    const { data: rows, error } = await q;
+    if (error) { $('repListStatus').textContent = /schema cache|does not exist/i.test(error.message) ? 'Shift reports aren’t set up in the database yet (see README.md).' : 'Could not load reports: ' + error.message; return; }
+    $('repListStatus').textContent = '';
+    repCountUnread();
+    if (!rows.length) { $('repList').replaceChildren(el('p', 'emptyNote card', $('repUnreadOnly').checked ? 'No unread reports.' : 'No shift reports yet.')); return; }
+    $('repList').replaceChildren(...rows.map(r => {
+      const c = el('div', 'card repCard' + (r.reviewed_at ? '' : ' unread'));
+      const head = el('div', 'cardHead');
+      const title = el('div');
+      const h = el('h3', null, longDate(r.shift_date) + ' · ' + r.shift_label);
+      if (!r.reviewed_at) h.append(document.createTextNode(' '), el('span', 'statusPill now', 'New'));
+      title.append(h, el('p', 'hint', 'From ' + (r.lead_name || 'a lead') + ' · sent ' + new Date(r.updated_at).toLocaleString() + ' · ' + tally(r.attendance)));
+      const btns = el('span', 'btnRow');
+      btns.append(smallBtn(r.reviewed_at ? 'Mark unread' : 'Mark as read', r.reviewed_at ? '' : 'primary', async () => {
+        const { error: e } = await db.from('ace_shift_reports').update(r.reviewed_at ? { reviewed_at: null, reviewed_by: null } : { reviewed_at: new Date().toISOString(), reviewed_by: me.id }).eq('id', r.id);
+        if (e) $('repListStatus').textContent = 'Could not update: ' + e.message; else loadReports();
+      }), smallBtn('Delete', 'danger', async () => {
+        if (!confirm('Delete this shift report? This can’t be undone.')) return;
+        const { error: e } = await db.from('ace_shift_reports').delete().eq('id', r.id);
+        if (e) $('repListStatus').textContent = 'Could not delete: ' + e.message; else loadReports();
+      }));
+      head.append(title, btns);
+      c.append(head);
+      const att = r.attendance || [];
+      if (att.length) {
+        const list = el('div', 'repAtt');
+        // No-shows and late people first, so they stand out.
+        const order = { absent: 0, late: 1, present: 2 };
+        att.slice().sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3)).forEach(a => {
+          const line = el('div', 'repAttRow');
+          line.append(el('span', 'repName', a.name), el('span', 'repPill ' + (a.status || ''), statusText(a)));
+          if (a.note) line.append(el('span', 'repAttNote', a.note));
+          list.append(line);
+        });
+        c.append(list);
+      }
+      if (r.notes) { const n = el('div', 'repNotesOut'); n.append(el('strong', null, 'Notes'), el('p', 'prose', r.notes)); c.append(n); }
+      return c;
+    }));
+  }
+  $('repUnreadOnly').onchange = loadReports;
+
   /* ---------- Routing hook & startup ---------- */
   window.onRoute = key => {
-    if (key === 'home') renderHome();
+    if (key === 'home') { renderHome(); repCountUnread(); }
+    if (key === 'report') renderReportPage();
     if (key === 'training') renderLinks();
-    if (key === 'supervisor') { renderEditors(); loadPeople(); }
+    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); }
   };
 
   async function start() {
@@ -939,7 +1140,7 @@
     if (!db) { authMsg('Shared backend not configured. See README.md.'); return; }
     const { data: { session } } = await db.auth.getSession();
     if (session) await afterSignIn();
-    setInterval(() => { if (me) loadContent(); }, CFG.REFRESH_MS || 30000);
+    setInterval(() => { if (me) { loadContent(); repCountUnread(); } }, CFG.REFRESH_MS || 30000);
   }
   start();
 })();
