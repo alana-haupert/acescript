@@ -398,3 +398,18 @@ header{flex-wrap:wrap;row-gap:10px}
 .navBadge{display:inline-block;background:#a3362b;color:white;border-radius:999px;font-size:11px;line-height:16px;min-width:16px;padding:0 5px;text-align:center;margin-left:2px;vertical-align:1px}
 .navBadge[hidden]{display:none}
 .toCard .btnRow a.control{text-decoration:none}
+
+/* Attendance */
+.attPick{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.attPick label{margin-top:0}
+.attPick input{width:170px}
+.attPick #attCsv{margin-left:auto}
+.attTable .attName{font:inherit;font-weight:650;color:var(--navy);text-align:left;padding:0;background:none;border:0;cursor:pointer;text-decoration:underline;text-decoration-color:#b3e2f5;text-underline-offset:3px}
+.attTable tr.flag>th,.attTable tr.flag>td{background:#fff6f4}
+.attTable .warn{color:#8a5a00;font-weight:700}
+.attDetail td{background:#f8fafc;padding:8px 14px 12px!important;text-align:left!important}
+.attDetail ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.attDetail li{font-size:14px}
+.attDetail .hint{font-size:13px;margin:0}
+.attNote{color:var(--muted)}
+.attKey{margin:10px 0 0!important;font-size:13px}

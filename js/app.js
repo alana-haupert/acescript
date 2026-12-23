@@ -260,7 +260,7 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
 });
 
 // Supervisor tools sections. "Call scripts" holds the script tabs; the others are one panel each.
-const SECTIONS = { scripts: null, schedule: 'tabSched', campaigns: 'tabCamp', planned: 'tabPG', announcement: 'tabHome', training: 'tabLinks', reports: 'tabReports', hours: 'tabHours', notes: 'tabNotes', timeoff: 'tabTimeOff', people: 'tabPeople' };
+const SECTIONS = { scripts: null, schedule: 'tabSched', campaigns: 'tabCamp', planned: 'tabPG', announcement: 'tabHome', training: 'tabLinks', reports: 'tabReports', hours: 'tabHours', attendance: 'tabAttend', notes: 'tabNotes', timeoff: 'tabTimeOff', people: 'tabPeople' };
 let section = 'scripts';
 function showSection(sec) {
   section = sec in SECTIONS ? sec : section;

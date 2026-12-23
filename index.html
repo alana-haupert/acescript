@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223p">
+<link rel="stylesheet" href="css/style.css?v=20261223q">
 </head>
 <body>
 <header>
@@ -303,6 +303,7 @@
       <a class="secBtn" href="#supervisor/training" data-sec="training"><strong>Training</strong><span>Training sites and courses</span></a>
       <a class="secBtn" href="#supervisor/reports" data-sec="reports"><strong>Shift reports <span class="repBadge" id="repBadge" hidden></span></strong><span>Attendance and notes from leads</span></a>
       <a class="secBtn" href="#supervisor/hours" data-sec="hours"><strong>Weekly hours</strong><span>Hours worked, from shift reports</span></a>
+      <a class="secBtn" href="#supervisor/attendance" data-sec="attendance"><strong>Attendance</strong><span>Absences and late arrivals</span></a>
       <a class="secBtn" href="#supervisor/notes" data-sec="notes"><strong>Notes from leads <span class="repBadge" id="noteBadge" hidden></span></strong><span>Notes leads send you</span></a>
       <a class="secBtn" href="#supervisor/timeoff" data-sec="timeoff"><strong>Time off requests <span class="repBadge" id="toBadge" hidden></span></strong><span>Approve or deny requests</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
@@ -527,6 +528,22 @@
       </div>
     </div>
 
+    <div class="secPanel" id="tabAttend" hidden>
+      <div class="card">
+        <h2>Attendance</h2>
+        <p class="hint">Absences and late arrivals for each person, from the leads' shift reports. A no-show on a day you approved time off for them counts as excused. Click a name to see each time.</p>
+        <div class="attPick">
+          <div><label for="attFrom">From</label><input id="attFrom" type="date"></div>
+          <div><label for="attTo">To</label><input id="attTo" type="date"></div>
+          <button class="control" type="button" data-att-range="28">Last 4 weeks</button>
+          <button class="control" type="button" data-att-range="91">Last 3 months</button>
+          <button class="control" id="attCsv" type="button">Download for Excel (CSV)</button>
+        </div>
+        <p class="pubStatus" id="attStatus" role="status"></p>
+      </div>
+      <div class="card"><div id="attTable"></div></div>
+    </div>
+
     <div class="secPanel" id="tabNotes" hidden>
       <div class="card">
         <h2>Notes from leads</h2>
@@ -579,10 +596,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223p"></script>
-<script src="js/script-default.js?v=20261223p"></script>
-<script src="js/app.js?v=20261223p"></script>
-<script src="js/planned-giving-default.js?v=20261223p"></script>
-<script src="js/portal.js?v=20261223p"></script>
+<script src="js/config.js?v=20261223q"></script>
+<script src="js/script-default.js?v=20261223q"></script>
+<script src="js/app.js?v=20261223q"></script>
+<script src="js/planned-giving-default.js?v=20261223q"></script>
+<script src="js/portal.js?v=20261223q"></script>
 </body>
 </html>
