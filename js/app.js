@@ -53,7 +53,7 @@ async function refresh({ force = false } = {}) {
   if (!db) return;
   const { data, error } = await db.from('campaign_library').select('campaigns,updated_at').eq('id', 1).maybeSingle();
   if (error) {
-    $('authStatus').textContent = 'Unable to load shared scripts: ' + error.message;
+    status('Unable to load shared scripts: ' + error.message);
     if (!publishedAt) note('Could not load the shared scripts right now, so the built-in default script is showing. Check your connection and reload the page.');
     return;
   }
@@ -86,43 +86,11 @@ async function persist(okMessage) {
   return true;
 }
 
-async function verifyAdmin() {
-  if (!db) return;
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) { supervisor = false; showAuth(); return; }
-  const { data, error } = await db.from('supervisors').select('user_id').eq('user_id', user.id).maybeSingle();
-  supervisor = !!data && !error;
-  showAuth(supervisor ? null : 'This account is signed in but is not on the approved supervisor list.');
-}
-
-function showAuth(message) {
+// Sign-in and roles live in js/portal.js, which calls this once it knows the person's role.
+function setSupervisor(on) {
+  supervisor = !!on;
   $('editTools').hidden = !supervisor;
-  $('signOut').hidden = !supervisor;
-  $('signIn').hidden = supervisor;
-  $('adminEmail').parentElement.hidden = supervisor;
-  $('adminPassword').parentElement.hidden = supervisor;
-  $('authStatus').textContent = message || (!db ? 'Shared backend not configured. See README.md.'
-    : supervisor ? 'Signed in as supervisor. Changes publish to all callers.'
-    : 'Sign in with an approved supervisor account.');
 }
-
-$('authForm').onsubmit = async e => {
-  e.preventDefault();
-  if (!db) return;
-  $('authStatus').textContent = 'Signing in…';
-  const { error } = await db.auth.signInWithPassword({ email: $('adminEmail').value.trim(), password: $('adminPassword').value });
-  $('adminPassword').value = '';
-  if (error) { $('authStatus').textContent = error.message; return; }
-  await verifyAdmin();
-  if (supervisor && !dirty) await refresh({ force: true });
-};
-$('signOut').onclick = async () => {
-  if (dirty && !confirm('You have unpublished changes. Sign out and discard them?')) return;
-  if (db) await db.auth.signOut();
-  supervisor = false;
-  showAuth();
-  if (dirty) { clearDirty(); await refresh({ force: true }); }
-};
 $('discardDraft').onclick = async () => {
   if (!confirm('Discard your unpublished changes and load the latest published scripts?')) return;
   clearDirty();
@@ -289,8 +257,10 @@ $('adminAsk').onchange = () => { $('firstask').value = $('adminAsk').value; $('f
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); $(x.dataset.tab).hidden = !on; });
-  // The campaign / first-ask picker doesn't apply to the schedule.
-  document.querySelector('.pickRow').hidden = t.dataset.tab === 'tabSched';
+  // The campaign / first-ask picker and script draft bar only apply to the script tabs.
+  const scriptTab = ['tabAsk', 'tabResp', 'tabFlow', 'tabLib'].includes(t.dataset.tab);
+  document.querySelector('.pickRow').hidden = !scriptTab;
+  if (!scriptTab) $('draftBar').hidden = true; else $('draftBar').hidden = !dirty;
 });
 
 // Typing in any editor counts as a draft, so the 30-second refresh won't wipe it.
@@ -575,36 +545,34 @@ $('upload').onchange = async e => {
 };
 
 /* ---------- Routing & startup ---------- */
+// Pages, by the first part of the address after #. Everything needs sign-in (js/portal.js sets aceUser).
+const VIEWS = { home: 'homeView', call: 'callView', schedule: 'scheduleView', campaigns: 'campaignsView', supervisor: 'adminView', 'planned-giving': 'givingView' };
+const markCurrent = (id, on) => on ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current');
+const NAV = { home: 'navHome', call: 'navCall', schedule: 'navSched', campaigns: 'navCamp', supervisor: 'navSup' };
 function route() {
-  const sup = location.hash === '#supervisor';
-  const sched = location.hash === '#schedule';
-  const giving = location.hash.startsWith('#planned-giving');
-  const cues = location.hash === '#planned-giving/cues';
-  if (sup) syncAdminPick();
-  $('adminView').hidden = !sup;
-  $('scheduleView').hidden = !sched;
-  $('givingView').hidden = !giving;
+  const signedIn = !!window.aceUser;
+  let [key, sub] = location.hash.slice(1).split('/');
+  if (!VIEWS[key] || (key === 'supervisor' && !supervisor)) key = 'home';
+  $('authView').hidden = signedIn;
+  $('headRight').hidden = !signedIn;
+  for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = !signedIn || k !== key;
+  document.querySelector('.footer').hidden = !signedIn || key !== 'call';
+  for (const [k, id] of Object.entries(NAV)) markCurrent(id, signedIn && k === key);
+  if (!signedIn) return;
+  if (key === 'supervisor') syncAdminPick();
+  const cues = key === 'planned-giving' && sub === 'cues';
   $('pgInfo').hidden = cues;
   $('pgCues').hidden = !cues;
-  $('pgTabInfo').toggleAttribute('aria-current', giving && !cues);
-  $('pgTabCues').toggleAttribute('aria-current', cues);
-  document.querySelector('main').hidden = sup || sched || giving;
-  document.querySelector('.footer').hidden = sup || sched || giving;
-  for (const id of ['navCall', 'navSched', 'navSup']) $(id).removeAttribute('aria-current');
-  if (!giving) $(sup ? 'navSup' : sched ? 'navSched' : 'navCall').setAttribute('aria-current', 'page');
-  if (window.onRoute) window.onRoute({ sup, sched });   // js/schedule.js
+  markCurrent('pgTabInfo', key === 'planned-giving' && !cues);
+  markCurrent('pgTabCues', cues);
+  if (window.onRoute) window.onRoute(key);   // js/portal.js
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 if (window.matchMedia('(max-width: 760px)').matches) $('tocBox').open = false;   // keep phones from scrolling past a long list
-route();
 options();
 render();
-showAuth();
-if (db) {
-  refresh({ force: true }).then(verifyAdmin);
-  setInterval(refresh, CFG.REFRESH_MS || 30000);
-  db.auth.onAuthStateChange(() => { setTimeout(verifyAdmin, 0); });
-}
+route();   // shows the sign-in screen until js/portal.js signs someone in
+if (db) setInterval(() => { if (window.aceUser) refresh(); }, CFG.REFRESH_MS || 30000);

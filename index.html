@@ -9,14 +9,71 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="#">
+  <a class="brand" href="#home">
     <img class="brandLogo" src="images/usu-logo-white.png" alt="Utah State University" width="780" height="76" onerror="this.remove()">
-    <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>Interactive campaign calling guide</small></span>
+    <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>ACE caller portal</small></span>
   </a>
-  <nav class="topNav"><a href="#" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#supervisor" id="navSup">Supervisor tools</a></nav>
+  <div class="headRight" id="headRight" hidden>
+    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
+    <div class="who"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign out</button></div>
+  </div>
 </header>
 
-<main>
+<section id="authView" class="authPage" aria-labelledby="authTitle">
+  <div class="card authCard">
+    <div class="eyebrow">ACE portal</div>
+    <h1 id="authTitle">Sign in</h1>
+    <p class="hint" id="authIntro">Sign in with your USU email and the password your supervisor gave you.</p>
+    <form id="signinForm">
+      <label for="siEmail">USU email</label><input id="siEmail" type="email" autocomplete="username" required placeholder="name@usu.edu">
+      <label for="siPassword">Password</label><input id="siPassword" type="password" autocomplete="current-password" required>
+      <button class="control primary wide" type="submit">Sign in</button>
+    </form>
+    <form id="pwForm" hidden>
+      <label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8" required>
+      <label for="pwConfirm">Type it again</label><input id="pwConfirm" type="password" autocomplete="new-password" minlength="8" required>
+      <button class="control primary wide" type="submit">Save password</button>
+    </form>
+    <div id="noAccess" hidden>
+      <button class="control wide" id="noAccessOut" type="button">Sign out</button>
+    </div>
+    <p class="authMsg" id="authMsg" role="status"></p>
+    <p class="hint small">Forgot your password? Ask a supervisor to reset it.</p>
+  </div>
+</section>
+
+<section id="homeView" class="sitePage" hidden aria-labelledby="homeTitle">
+  <div class="homeHero">
+    <div>
+      <div class="eyebrow">Alumni Call Center for Engagement</div>
+      <h1 id="homeTitle">Welcome</h1>
+      <p class="hint" id="homeDate"></p>
+    </div>
+    <a class="control primary big" href="#call">Start calling →</a>
+  </div>
+  <div class="card announce" id="homeAnnounce" hidden>
+    <div class="eyebrow">Announcement</div>
+    <p id="homeAnnounceText"></p>
+  </div>
+  <div class="homeGrid">
+    <div class="card">
+      <div class="cardHead"><h2>Today's shifts</h2><a class="linkBtn" href="#schedule">Full schedule →</a></div>
+      <div id="homeToday"></div>
+    </div>
+    <div class="card">
+      <div class="cardHead"><h2>Current campaign</h2><a class="linkBtn" href="#campaigns">All campaigns →</a></div>
+      <div id="homeCampaign"></div>
+    </div>
+  </div>
+  <div class="quickLinks">
+    <a class="quick" href="#call"><strong>Calling guide</strong><span>Step-by-step script for your calls</span></a>
+    <a class="quick" href="#schedule"><strong>Schedule</strong><span>Shifts, leads and your hours</span></a>
+    <a class="quick" href="#campaigns"><strong>Campaigns</strong><span>Goals, funds and talking points</span></a>
+    <a class="quick" href="#planned-giving"><strong>Planned giving</strong><span>Basics and cues to suggest it</span></a>
+  </div>
+</section>
+
+<main id="callView" hidden>
   <aside class="side">
     <strong>Call setup</strong>
     <p>Choose a campaign and first ask, then begin the call.</p>
@@ -73,7 +130,7 @@
       <h1 id="givingTitle">Planned giving guide for callers</h1>
       <p class="hint">Use this to recognize when planned giving might fit and to share the basics. For details, point alumni to <a href="https://www.usugiftlegacy.org/" target="_blank" rel="noopener">usugiftlegacy.org</a> and USU's planned giving office.</p>
     </div>
-    <a class="control" href="#">← Back to calling guide</a>
+    <a class="control" href="#call">← Back to calling guide</a>
   </div>
   <nav class="tabs pgTabs" aria-label="Planned giving pages">
     <a class="pgTab" id="pgTabInfo" href="#planned-giving">Planned giving basics</a>
@@ -227,53 +284,46 @@
   </div>
 </section>
 
-<section id="scheduleView" class="schedPage" hidden aria-labelledby="schedTitle">
+<section id="scheduleView" class="sitePage" hidden aria-labelledby="schedTitle">
   <div class="adminHead">
     <div>
       <div class="eyebrow">Schedule</div>
-      <h1 id="schedTitle">Shifts &amp; campaigns</h1>
-      <p class="hint">Who's calling when, and which campaign is running. Supervisors update this in Supervisor tools.</p>
+      <h1 id="schedTitle">Schedule</h1>
+      <p class="hint" id="schedNoteText"></p>
     </div>
-    <a class="control" href="#">← Back to calling guide</a>
+    <div class="findMe">
+      <label for="findName">Find a person's shifts</label>
+      <select id="findName"><option value="">Everyone</option></select>
+    </div>
   </div>
-  <div class="updateNote" id="schedNote" hidden><span></span></div>
-  <div class="card weekBar">
-    <button class="control" id="weekPrev" type="button" aria-label="Previous week">← Previous</button>
-    <div class="weekLabel"><strong id="weekLabel"></strong><button class="linkBtn" id="weekToday" type="button">Jump to this week</button></div>
-    <button class="control" id="weekNext" type="button" aria-label="Next week">Next →</button>
+  <p class="findSummary" id="findSummary" hidden></p>
+  <div class="dayList" id="dayList"></div>
+  <details class="card hoursCard">
+    <summary><h2>Hours scheduled this week</h2></summary>
+    <div class="hoursTable" id="hoursTable"></div>
+  </details>
+</section>
+
+<section id="campaignsView" class="sitePage" hidden aria-labelledby="campTitle">
+  <div class="adminHead">
+    <div>
+      <div class="eyebrow">Campaigns</div>
+      <h1 id="campTitle">Campaign information</h1>
+      <p class="hint">What each campaign is about, who we're calling, the goals, and talking points for each fund.</p>
+    </div>
   </div>
-  <div class="card">
-    <h2>Campaigns this week</h2>
-    <div class="campChips" id="weekCampaigns"></div>
-  </div>
-  <div class="weekGrid" id="weekGrid"></div>
-  <div class="card">
-    <h2>Campaign calendar</h2>
-    <p class="hint">Current and upcoming campaigns.</p>
-    <div id="campaignCalendar"></div>
-  </div>
+  <nav class="campJump" id="campJump" aria-label="Jump to a campaign"></nav>
+  <div id="campList"></div>
 </section>
 
 <section id="adminView" class="admin adminPage" hidden aria-labelledby="adminTitle">
   <div class="adminHead">
     <div>
       <div class="eyebrow">Supervisor tools</div>
-      <h1 id="adminTitle">Manage shared scripts</h1>
-      <p class="hint">Changes published here appear for every caller.</p>
+      <h1 id="adminTitle">Manage the ACE portal</h1>
+      <p class="hint">Changes published here appear for everyone.</p>
     </div>
-    <a class="control" href="#">← Back to calling guide</a>
-  </div>
-
-  <div class="card" id="authBox">
-    <div class="authRow">
-      <div class="authText"><strong>Supervisor sign-in</strong><p id="authStatus" role="status"></p></div>
-      <form class="authFields" id="authForm">
-        <div><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="email"></div>
-        <div><label for="adminPassword">Password</label><input id="adminPassword" type="password" autocomplete="current-password"></div>
-        <button class="control primary" id="signIn" type="submit">Sign in</button>
-        <button class="control" id="signOut" type="button" hidden>Sign out</button>
-      </form>
-    </div>
+    <a class="control" href="#call">← Back to calling guide</a>
   </div>
 
   <div id="editTools" hidden>
@@ -293,6 +343,9 @@
       <button type="button" role="tab" class="tab" data-tab="tabFlow" aria-selected="false">Branching flow</button>
       <button type="button" role="tab" class="tab" data-tab="tabLib" aria-selected="false">Import &amp; campaigns</button>
       <button type="button" role="tab" class="tab" data-tab="tabSched" aria-selected="false">Schedule</button>
+      <button type="button" role="tab" class="tab" data-tab="tabCamp" aria-selected="false">Campaign info</button>
+      <button type="button" role="tab" class="tab" data-tab="tabHome" aria-selected="false">Announcement</button>
+      <button type="button" role="tab" class="tab" data-tab="tabPeople" aria-selected="false">People</button>
     </div>
 
     <div class="card tabPanel" id="tabAsk" role="tabpanel">
@@ -359,24 +412,68 @@
 
     <div class="tabPanel" id="tabSched" role="tabpanel" hidden>
       <div class="card">
-        <h2>Caller shifts</h2>
-        <p class="hint">One row per shift. List the callers' first names, separated by commas.</p>
-        <div class="schedRows" id="shiftRows"></div>
-        <div class="btnRow"><button class="control" id="addShift" type="button">+ Add shift</button></div>
-      </div>
-      <div class="card">
-        <h2>Campaign calendar</h2>
-        <p class="hint">Which campaign is running on which dates. Pick a campaign from the library or type a name.</p>
-        <datalist id="campaignNames"></datalist>
-        <div class="schedRows" id="periodRows"></div>
-        <div class="btnRow"><button class="control" id="addPeriod" type="button">+ Add campaign dates</button></div>
-      </div>
-      <div class="card">
-        <div class="btnRow schedPublish">
-          <button class="control primary" id="saveSchedule" type="button">Publish schedule</button>
-          <button class="control" id="discardSchedule" type="button">Discard schedule changes</button>
+        <h2>Weekly schedule</h2>
+        <p class="hint">For each day, add the shifts with their time, lead and callers (one name per line). If someone works different hours, put them in brackets after their name, for example <em>Mary (4:30-7:30)</em>. Hours are worked out from the times.</p>
+        <div class="twoCol">
+          <div><label for="schedTitleIn">Schedule title</label><input id="schedTitleIn" placeholder="e.g., Spring schedule"></div>
+          <div><label for="schedNoteIn">Note under the title</label><input id="schedNoteIn" placeholder="e.g., Week of January 11 to 16"></div>
         </div>
-        <p id="schedStatus" role="status"></p>
+      </div>
+      <div id="schedDays"></div>
+      <div class="card publishCard">
+        <div class="btnRow">
+          <button class="control primary" data-publish="schedule" type="button">Publish schedule</button>
+          <button class="control" data-discard="schedule" type="button">Discard changes</button>
+        </div>
+        <p class="pubStatus" data-status="schedule" role="status"></p>
+      </div>
+    </div>
+
+    <div class="tabPanel" id="tabCamp" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Campaign information</h2>
+        <p class="hint">Shown on the Campaigns page, and the campaign running today shows on the home page. Leave anything blank to hide it.</p>
+      </div>
+      <div id="campEdit"></div>
+      <div class="card publishCard">
+        <div class="btnRow">
+          <button class="control" id="addCamp" type="button">+ Add campaign</button>
+          <button class="control primary" data-publish="campaigns" type="button">Publish campaign info</button>
+          <button class="control" data-discard="campaigns" type="button">Discard changes</button>
+        </div>
+        <p class="pubStatus" data-status="campaigns" role="status"></p>
+      </div>
+    </div>
+
+    <div class="tabPanel" id="tabHome" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Home page announcement</h2>
+        <p class="hint">A short message at the top of everyone's home page. Leave it blank to hide it.</p>
+        <label for="announceIn">Announcement</label><textarea id="announceIn" rows="4" maxlength="600"></textarea>
+        <div class="btnRow">
+          <button class="control primary" data-publish="announcement" type="button">Publish announcement</button>
+          <button class="control" data-discard="announcement" type="button">Discard changes</button>
+        </div>
+        <p class="pubStatus" data-status="announcement" role="status"></p>
+      </div>
+    </div>
+
+    <div class="tabPanel" id="tabPeople" role="tabpanel" hidden>
+      <div class="card">
+        <h2>Add a person</h2>
+        <p class="hint">Callers and leads can view the whole site. Supervisors can also edit everything and manage people. After you add someone, you'll get a temporary password to send them; they choose their own the first time they sign in.</p>
+        <form class="peopleAdd" id="peopleAdd">
+          <div><label for="paName">Name</label><input id="paName" maxlength="80" required placeholder="e.g., Jordan Smith"></div>
+          <div><label for="paEmail">USU email</label><input id="paEmail" type="email" required placeholder="name@usu.edu"></div>
+          <div><label for="paRole">Role</label><select id="paRole"><option value="caller">Caller</option><option value="lead">Lead</option><option value="supervisor">Supervisor</option></select></div>
+          <button class="control primary" type="submit">Add person</button>
+        </form>
+        <div class="tempPw" id="tempPw" hidden></div>
+      </div>
+      <div class="card">
+        <h2>Everyone with access</h2>
+        <p class="pubStatus" id="peopleStatus" role="status"></p>
+        <div id="peopleList"></div>
       </div>
     </div>
   </div>
@@ -389,6 +486,6 @@
 <script src="js/config.js"></script>
 <script src="js/script-default.js"></script>
 <script src="js/app.js"></script>
-<script src="js/schedule.js"></script>
+<script src="js/portal.js"></script>
 </body>
 </html>

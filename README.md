@@ -1,23 +1,53 @@
-# USU ACE — Interactive Calling Script
+# USU ACE: Caller Portal
 
-An interactive, step-by-step calling guide for the USU Alumni Call Center for Engagement,
-with supervisor tools for editing first asks, response wording and branching flows.
+The portal for the USU Alumni Call Center for Engagement: a home page, the step-by-step calling guide,
+the weekly schedule, campaign information, a planned giving guide, and supervisor tools.
 
 It is a plain static site (HTML, CSS, JavaScript, no build step), hosted on GitHub Pages.
-Shared scripts and supervisor sign-in are stored in Supabase.
+Sign-in, roles and all shared content are stored in Supabase.
+
+## Access levels
+
+Everything on the site requires signing in.
+
+| Level | What they can do |
+| --- | --- |
+| Caller | View everything: home, calling guide, schedule, campaigns, planned giving |
+| Lead | Same as a caller (view only) |
+| Supervisor | Also edit scripts, the schedule, campaign info and the home page announcement, and add, reset or remove people |
+
+- Founding supervisors, always supervisors: alana.haupert@usu.edu and jonathan.young@usu.edu.
+  Anyone in the older `supervisors` table also stays a supervisor.
+- **Adding someone:** Supervisor tools → People → Add person. The site shows a temporary password; send it to
+  them yourself. They choose their own password the first time they sign in.
+- **Forgotten password:** a supervisor clicks Reset password next to their name and sends the new temporary one.
+- Access is enforced by Row Level Security in Supabase, not just by hiding things on the page.
 
 ## Files
 
 | Path | What it is |
 | --- | --- |
-| `index.html` | Page layout: calling guide, schedule, planned giving guide and supervisor tools. The planned giving wording is written directly here |
+| `index.html` | Page layout: sign-in, home, calling guide, schedule, campaigns, planned giving and supervisor tools. The planned giving wording is written directly here |
 | `css/style.css` | Styling |
 | `js/config.js` | Supabase project URL and **publishable** key, refresh interval |
 | `js/script-default.js` | Built-in default call script (fallback wording and branching) |
-| `js/app.js` | Calling guide and supervisor script tools |
-| `js/schedule.js` | Schedule page (shifts and campaign calendar) and the supervisor Schedule tab |
-| `supabase/migrations/` | SQL for Supabase tables (run in the Supabase SQL editor or with `supabase db push`) |
+| `js/app.js` | Calling guide, supervisor script tools, page routing |
+| `js/portal.js` | Sign-in and roles, home page, schedule, campaign info, announcement, People |
+| `supabase/migrations/` | SQL that sets up the tables and access rules |
+| `supabase/functions/staff-admin/` | Server function that adds people, resets passwords and removes accounts |
+| `images/usu-logo-white.png` | USU wordmark in the header |
 | `vendor/` | Supabase client and Mammoth (.docx reader), bundled so no CDN is needed |
+
+## One-time setup in Supabase
+
+1. **Run the SQL.** Supabase dashboard → SQL Editor → paste all of
+   `supabase/migrations/20261223120000_ace_staff_and_content.sql` → Run. It creates the `ace_staff` and
+   `ace_content` tables, makes the call scripts readable only by signed-in staff, and loads the spring schedule.
+2. **Deploy the People function.** In a terminal: `supabase login`, then
+   `supabase functions deploy staff-admin --project-ref vdabtckwmvdhxxafrgpe`.
+3. **Turn off public sign-ups.** Dashboard → Authentication → Sign In / Providers → turn off
+   "Allow new users to sign up". People should only get accounts through Supervisor tools → People.
+4. **Add everyone** in Supervisor tools → People (including Jonathan Young if he doesn't have an account yet).
 
 ## Updating the site
 
@@ -29,25 +59,20 @@ git commit -m "Describe the change"
 git push
 ```
 
-Day-to-day script changes do **not** need a code change. Supervisors make them in
-**Supervisor tools** on the live site, and they're saved to Supabase.
+Day-to-day changes (scripts, schedule, campaign info, announcement, people) do **not** need a code change.
+Supervisors make them in **Supervisor tools** on the live site, and they're saved to Supabase.
 
 ## Supabase (shared backend)
 
-The app expects three tables in the Supabase project set in `js/config.js`:
+Tables in the Supabase project set in `js/config.js`:
 
-- `campaign_library`: a single row with `id = 1`, a `campaigns` JSON column and an `updated_at` timestamp.
-  Everyone can read it. Only supervisors can write to it.
-- `supervisors`: one row per approved supervisor, with a `user_id` that matches their Supabase Auth user.
-- `ace_schedule`: a single row with `id = 1`, a `data` JSON column (shifts and campaign dates) and an `updated_at` timestamp.
-  Everyone can read it. Only supervisors can write to it. Create it by running
-  `supabase/migrations/20261223000000_ace_schedule.sql`. Until it exists, the Schedule page says the schedule isn't set up yet.
+- `campaign_library`: the call scripts, a single row with `id = 1`. Signed-in staff read it; supervisors write it.
+- `ace_content`: one row each for `schedule`, `campaigns` and `announcement` (JSON). Staff read; supervisors write.
+- `ace_staff`: one row per person, with their email, name and role (`caller`, `lead`, `supervisor`).
+- `supervisors`: the original supervisor list, still honoured.
 
-Row Level Security on these tables is what actually protects the scripts. The key in
-`js/config.js` is public by design. Never put a service-role or secret key in this repo.
-
-To add a supervisor: create their user in Supabase → Authentication → Users, then add their
-user id to the `supervisors` table.
+The key in `js/config.js` is public by design. Never put a service-role or secret key in this repo.
+The `staff-admin` function gets the service-role key from Supabase automatically.
 
 ## Fixes compared with the Netlify version
 
