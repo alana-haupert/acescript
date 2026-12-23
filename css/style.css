@@ -87,7 +87,7 @@ header{flex-wrap:wrap}
 .homeGrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .homeGrid .card{margin-bottom:0}
 .nextShift{font-size:14px;margin:6px 0 0}
-.quickLinks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.quickLinks{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:16px}
 .quick{display:block;background:white;border:1px solid #dce4e9;border-radius:14px;padding:16px 18px;text-decoration:none;color:var(--navy);box-shadow:0 5px 22px #173f6009;transition:.15s}
 .quick:hover,.quick:focus-visible{border-color:#537b98;background:#f4f8fb}
 .quick strong{display:block;font-size:16px}
@@ -198,7 +198,7 @@ header{flex-wrap:wrap;row-gap:10px}
 .startPw .control{margin-bottom:1px;padding:11px 16px}
 @media(max-width:900px){.startPw{grid-template-columns:1fr}}
 /* Supervisor tools sections */
-.secNav{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+.secNav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
 .secBtn{display:block;background:white;border:1px solid #cad7df;border-radius:14px;padding:13px 15px;text-decoration:none;color:var(--navy);transition:.15s}
 .secBtn:hover,.secBtn:focus-visible{border-color:#537b98;background:#f4f8fb}
 .secBtn strong{display:block;font-size:15px}
@@ -233,3 +233,10 @@ header{flex-wrap:wrap;row-gap:10px}
 .annEdit .cardHead{margin-bottom:0}
 .annEdit .danger{padding:6px 10px;font-size:13px}
 .admin .annEdit textarea{min-height:0}
+
+/* Important links */
+.linkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.linkCard .linkHost{font-size:12px;color:#537b98;margin-top:6px}
+.linkEdit .cardHead .btnRow{margin:0}
+.linkEditGrid{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:0 12px}.linkEditGrid>*{min-width:0}.linkEditGrid input{width:100%}
+@media(max-width:760px){.linkEditGrid{grid-template-columns:1fr}}

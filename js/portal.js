@@ -12,7 +12,10 @@
   const FOUNDERS = ['alana.haupert@usu.edu', 'jonathan.young@usu.edu'];
   const ROLE_NAMES = { caller: 'Caller', lead: 'Lead', supervisor: 'Supervisor' };
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving'];
+  const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links'];
+  const LINKS_DEFAULT = [
+    { id: 'callermax', group: 'Training', title: 'CallerMax Learning', url: 'https://learning.callermax.com/', desc: 'Online training courses for callers.' }
+  ];
 
   const store = {};          // key -> { data, at } as last loaded / published
   const drafts = {};         // key -> supervisor's working copy
@@ -161,6 +164,10 @@
         responses: arr('responses', r => ({ title: r.title || '', text: r.text || '' }))
       };
     }
+    if (key === 'links') {
+      const src = Array.isArray(d.links) ? d.links : LINKS_DEFAULT;
+      return { links: src.filter(isObj).map(l => ({ id: l.id || newId(), group: l.group || '', title: l.title || '', url: l.url || '', desc: l.desc || '' })) };
+    }
     // Announcements: a list of posts. (Older data held a single "text" message.)
     let items = (Array.isArray(d.items) ? d.items : []).filter(isObj).map(a => ({
       id: a.id || newId(), title: a.title || '', text: a.text || '', posted: a.posted || '', until: a.until || '', pinned: !!a.pinned
@@ -203,6 +210,10 @@
     if (key === 'campaigns') d.campaigns.forEach((c, i) => {
       if (!c.name.trim()) out.push(`Campaign ${i + 1} needs a name.`);
       if (c.start && c.end && c.end < c.start) out.push(`${c.name || 'Campaign ' + (i + 1)} ends before it starts.`);
+    });
+    if (key === 'links') d.links.forEach((l, i) => {
+      if (!l.title.trim()) out.push(`Link ${i + 1} needs a name.`);
+      if (!/^https:\/\/\S+$/.test(l.url)) out.push(`${l.title || 'Link ' + (i + 1)}: the web address must start with https://.`);
     });
     return out;
   }
@@ -505,6 +516,32 @@
     $('pgCues').replaceChildren(...cues);
   }
 
+  /* ---------- Important links ---------- */
+  function renderLinks() {
+    const groups = new Map();
+    data('links').links.filter(l => l.title && /^https:\/\//.test(l.url)).forEach(l => {
+      const g = l.group.trim() || 'General';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(l);
+    });
+    const out = [];
+    groups.forEach((list, g) => {
+      const c = el('div', 'card'); c.append(el('h2', null, g));
+      const grid = el('div', 'linkGrid');
+      list.forEach(l => {
+        const a = el('a', 'quick linkCard'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
+        let host = ''; try { host = new URL(l.url).host.replace(/^www\./, ''); } catch (e) { /* no host */ }
+        a.append(el('strong', null, l.title + ' ↗'));
+        if (l.desc) a.append(el('span', null, l.desc));
+        if (host) a.append(el('span', 'linkHost', host));
+        grid.append(a);
+      });
+      c.append(grid); out.push(c);
+    });
+    if (!out.length) out.push(el('p', 'emptyNote', 'No links yet.'));
+    $('linkList').replaceChildren(...out);
+  }
+
   /* ---------- Home page ---------- */
   function renderHome() {
     const hour = new Date().getHours();
@@ -723,6 +760,29 @@
     }));
   }
 
+  function renderLinksEditor() {
+    const d = drafts.links; if (!d) return;
+    const dirtyNow = () => markDirtyKey('links');
+    const redraw = () => { dirtyNow(); renderLinksEditor(); };
+    $('linksEdit').replaceChildren(...d.links.map((l, i) => {
+      const c = el('div', 'card linkEdit');
+      const head = el('div', 'cardHead');
+      const move = el('span', 'btnRow');
+      if (i > 0) move.append(smallBtn('↑', '', () => { d.links.splice(i - 1, 0, d.links.splice(i, 1)[0]); redraw(); }, 'Move ' + (l.title || 'link') + ' up'));
+      if (i < d.links.length - 1) move.append(smallBtn('↓', '', () => { d.links.splice(i + 1, 0, d.links.splice(i, 1)[0]); redraw(); }, 'Move ' + (l.title || 'link') + ' down'));
+      move.append(smallBtn('Remove', 'danger', () => { if (confirm('Remove ' + (l.title || 'this link') + '?')) { d.links.splice(i, 1); redraw(); } }));
+      head.append(el('h3', null, l.title || 'New link'), move);
+      const grid = el('div', 'linkEditGrid');
+      grid.append(
+        field('Name', 'text', l.title, v => { l.title = v; head.firstChild.textContent = v || 'New link'; dirtyNow(); }),
+        field('Web address', 'url', l.url, v => { l.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' }),
+        field('Group (optional)', 'text', l.group, v => { l.group = v; dirtyNow(); }, { placeholder: 'e.g., Training' }));
+      c.append(head, grid, field('Short description (optional)', 'text', l.desc, v => { l.desc = v; dirtyNow(); }));
+      return c;
+    }));
+  }
+  $('addLink').onclick = () => { drafts.links.links.push({ id: newId(), group: '', title: '', url: '', desc: '' }); markDirtyKey('links'); renderLinksEditor(); };
+
   $('annForm').onsubmit = async e => {
     e.preventDefault();
     if (dirtyKeys.has('announcement') && !confirm('You have unsaved edits to other announcements. Posting will save those too. Continue?')) return;
@@ -747,6 +807,7 @@
     renderCampaignEditor();
     renderPlannedEditor();
     renderAnnouncementEditor();
+    renderLinksEditor();
   }
 
   function renderAll() {
@@ -755,12 +816,14 @@
     renderSchedule();
     renderCampaigns();
     renderPlanned();
+    renderLinks();
     // Don't redraw an editor someone is typing in.
     if (supervisor) {
       if (!dirtyKeys.has('schedule')) renderScheduleEditor();
       if (!dirtyKeys.has('campaigns')) renderCampaignEditor();
       if (!dirtyKeys.has('announcement')) renderAnnouncementEditor();
       if (!dirtyKeys.has('planned_giving')) renderPlannedEditor();
+      if (!dirtyKeys.has('links')) renderLinksEditor();
     }
   }
 
@@ -866,6 +929,7 @@
   /* ---------- Routing hook & startup ---------- */
   window.onRoute = key => {
     if (key === 'home') renderHome();
+    if (key === 'links') renderLinks();
     if (key === 'supervisor') { renderEditors(); loadPeople(); }
   };
 
