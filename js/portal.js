@@ -1485,9 +1485,41 @@
     loadMyTimeOff();
   };
 
+  // Telling people about decisions: shown on their home page until they dismiss it or open the Time off page.
+  // Remembered per browser; a changed decision counts as new.
+  const SEEN_KEY = 'aceSeenTimeOff';
+  const seenDecisions = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch (e) { return new Set(); } };
+  const decisionKey = r => r.id + ':' + r.status + ':' + (r.decided_at || '');
+  function markDecisionsSeen(rows) {
+    const s = seenDecisions();
+    rows.filter(r => r.status === 'approved' || r.status === 'denied').forEach(r => s.add(decisionKey(r)));
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s].slice(-200))); } catch (e) { /* storage full or blocked */ }
+  }
+  async function toCheckDecisions() {
+    if (!db || !me) return;
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { data: rows, error } = await db.from('ace_time_off').select('id,start_date,end_date,shift,status,reply,decided_at')
+      .eq('user_id', me.id).in('status', ['approved', 'denied']).gte('decided_at', since).order('decided_at', { ascending: false });
+    if (error) return;
+    const seen = seenDecisions();
+    const fresh = rows.filter(r => !seen.has(decisionKey(r)));
+    $('toNavBadge').hidden = !fresh.length; $('toNavBadge').textContent = fresh.length;
+    $('homeTimeOff').hidden = !fresh.length;
+    $('homeTimeOffList').replaceChildren(...fresh.map(r => {
+      const box = el('div', 'toNote ' + r.status);
+      const p = el('p');
+      p.append(document.createTextNode('Your time off request for '), el('strong', null, toWhen(r)), document.createTextNode(' was '), el('span', 'toPill ' + r.status, r.status === 'approved' ? 'Approved' : 'Denied'), document.createTextNode('.'));
+      box.append(p);
+      if (r.reply) { const q = el('p', 'toReply'); q.append(el('strong', null, 'Supervisor: '), document.createTextNode(r.reply)); box.append(q); }
+      box.append(smallBtn('Got it', '', () => { markDecisionsSeen([r]); toCheckDecisions(); }));
+      return box;
+    }));
+  }
+
   async function loadMyTimeOff() {
     const { data: rows, error } = await db.from('ace_time_off').select('*').eq('user_id', me.id).order('start_date', { ascending: false }).limit(20);
     if (error) { $('toMine').replaceChildren(el('p', 'emptyNote', notSetUp(error) ? 'Time off requests aren’t set up yet.' : 'Could not load your requests.')); return; }
+    markDecisionsSeen(rows); toCheckDecisions();
     if (!rows.length) { $('toMine').replaceChildren(el('p', 'emptyNote', 'You haven’t asked for any time off yet.')); return; }
     $('toMine').replaceChildren(...rows.map(r => {
       const row = el('div', 'toRow');
@@ -1564,6 +1596,14 @@
       const btns = el('div', 'btnRow');
       if (r.status !== 'approved') btns.append(smallBtn(r.status === 'denied' ? 'Change to approved' : 'Approve', 'primary', () => decide('approved')));
       if (r.status !== 'denied') btns.append(smallBtn(r.status === 'approved' ? 'Change to denied' : 'Deny', 'danger', () => decide('denied')));
+      if ((r.status === 'approved' || r.status === 'denied') && who?.email) {
+        const first = (who.name || '').split(' ')[0] || 'there';
+        const word = r.status === 'approved' ? 'approved' : 'denied';
+        const body = 'Hi ' + first + ',\n\nYour time off request for ' + toWhen(r) + ' has been ' + word + '.' + (r.reply ? '\n\n' + r.reply : '') + '\n\nThanks,\n' + (me.name || 'ACE');
+        const a = el('a', 'control', '✉ Email ' + (who.name || who.email));
+        a.href = 'mailto:' + encodeURIComponent(who.email) + '?subject=' + encodeURIComponent('Time off request ' + word) + '&body=' + encodeURIComponent(body);
+        btns.append(a);
+      }
       c.append(lab, reply, btns);
       return c;
     }));
@@ -1572,7 +1612,7 @@
 
   /* ---------- Routing hook & startup ---------- */
   window.onRoute = key => {
-    if (key === 'home') { renderHome(); repCountUnread(); noteCountUnread(); toCountPending(); }
+    if (key === 'home') { renderHome(); repCountUnread(); noteCountUnread(); toCountPending(); toCheckDecisions(); }
     if (key === 'report') renderReportPage();
     if (key === 'notes' && isLead()) loadMyNotes();
     if (key === 'timeoff') renderTimeOffPage();
@@ -1585,7 +1625,7 @@
     if (!db) { authMsg('Shared backend not configured. See README.md.'); return; }
     const { data: { session } } = await db.auth.getSession();
     if (session) await afterSignIn();
-    setInterval(() => { if (me) { loadContent(); repCountUnread(); noteCountUnread(); toCountPending(); } }, CFG.REFRESH_MS || 30000);
+    setInterval(() => { if (me) { loadContent(); repCountUnread(); noteCountUnread(); toCountPending(); toCheckDecisions(); } }, CFG.REFRESH_MS || 30000);
   }
   start();
 })();

@@ -385,3 +385,16 @@ header{flex-wrap:wrap;row-gap:10px}
 .admin .toCard textarea{min-height:0}
 @media(max-width:760px){.toGrid{grid-template-columns:1fr}}
 @media(min-width:761px){.topNav{gap:2px}.topNav a{padding:8px 10px}}
+
+/* Time off decisions */
+.toNotice{border-left:5px solid var(--gold);background:#f5fbff}
+.toNotice h2{margin-bottom:6px}
+.toNote{padding:8px 0;border-top:1px solid #e3eaef;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.toNote:first-child{border-top:0}
+.toNote p{margin:0}
+.toNote>p:first-child{flex:1;min-width:240px}
+.toNote .toReply{flex-basis:100%;order:2}
+.toNote .control{order:1}
+.navBadge{display:inline-block;background:#a3362b;color:white;border-radius:999px;font-size:11px;line-height:16px;min-width:16px;padding:0 5px;text-align:center;margin-left:2px;vertical-align:1px}
+.navBadge[hidden]{display:none}
+.toCard .btnRow a.control{text-decoration:none}
