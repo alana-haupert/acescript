@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223f">
+<link rel="stylesheet" href="css/style.css?v=20261223g">
 </head>
 <body>
 <header>
@@ -246,6 +246,7 @@
       <a class="secBtn" href="#supervisor/announcement" data-sec="announcement"><strong>Announcements</strong><span>Post messages to the home page</span></a>
       <a class="secBtn" href="#supervisor/training" data-sec="training"><strong>Training</strong><span>Training sites and courses</span></a>
       <a class="secBtn" href="#supervisor/reports" data-sec="reports"><strong>Shift reports <span class="repBadge" id="repBadge" hidden></span></strong><span>Attendance and notes from leads</span></a>
+      <a class="secBtn" href="#supervisor/hours" data-sec="hours"><strong>Weekly hours</strong><span>Hours worked, from shift reports</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
@@ -429,6 +430,27 @@
       <div id="repList"></div>
     </div>
 
+    <div class="secPanel" id="tabHours" hidden>
+      <div class="card">
+        <h2>Weekly hours</h2>
+        <p class="hint">Hours each person worked in a week (Monday to Sunday), worked out from the leads' shift reports. People marked late lose the minutes they missed; no-shows get 0. The scheduled lead of a reported shift counts as there.</p>
+        <div class="hrsPick">
+          <button class="control" id="hrsPrev" type="button" aria-label="Previous week">‹ Previous</button>
+          <div><label for="hrsWeek">Week of</label><input id="hrsWeek" type="date"></div>
+          <button class="control" id="hrsNext" type="button" aria-label="Next week">Next ›</button>
+          <strong id="hrsRange" class="hrsRange"></strong>
+          <button class="control" id="hrsCsv" type="button">Download for Excel (CSV)</button>
+        </div>
+        <p class="pubStatus" id="hrsStatus" role="status"></p>
+      </div>
+      <div class="card"><div id="hrsTable"></div></div>
+      <div class="card" id="hrsMissingCard" hidden>
+        <h2>Shifts with no report</h2>
+        <p class="hint">These shifts were on the schedule but no lead sent a report, so nobody's hours from them are counted above.</p>
+        <div id="hrsMissing"></div>
+      </div>
+    </div>
+
     <div class="secPanel" id="tabPeople" hidden>
       <div class="card">
         <h2>Starting password</h2>
@@ -463,10 +485,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223f"></script>
-<script src="js/script-default.js?v=20261223f"></script>
-<script src="js/app.js?v=20261223f"></script>
-<script src="js/planned-giving-default.js?v=20261223f"></script>
-<script src="js/portal.js?v=20261223f"></script>
+<script src="js/config.js?v=20261223g"></script>
+<script src="js/script-default.js?v=20261223g"></script>
+<script src="js/app.js?v=20261223g"></script>
+<script src="js/planned-giving-default.js?v=20261223g"></script>
+<script src="js/portal.js?v=20261223g"></script>
 </body>
 </html>

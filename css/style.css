@@ -198,7 +198,7 @@ header{flex-wrap:wrap;row-gap:10px}
 .startPw .control{margin-bottom:1px;padding:11px 16px}
 @media(max-width:900px){.startPw{grid-template-columns:1fr}}
 /* Supervisor tools sections */
-.secNav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.secNav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
 .secBtn{display:block;background:white;border:1px solid #cad7df;border-radius:14px;padding:13px 15px;text-decoration:none;color:var(--navy);transition:.15s}
 .secBtn:hover,.secBtn:focus-visible{border-color:#537b98;background:#f4f8fb}
 .secBtn strong{display:block;font-size:15px}
@@ -283,3 +283,21 @@ header{flex-wrap:wrap;row-gap:10px}
 .repNotesOut{margin-top:12px;border-top:1px solid #e3eaef;padding-top:10px}
 .repNotesOut p{margin:4px 0 0;white-space:pre-line}
 @media(max-width:760px){.reportPick{grid-template-columns:1fr}.repRow{grid-template-columns:1fr 1fr}.repWho,.repRow .seg,.repNote{grid-column:1/-1}.repCard .cardHead{flex-direction:column}}
+
+/* Weekly hours */
+.hrsPick{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.hrsPick label{margin-top:0}
+.hrsPick input{width:170px}
+.hrsRange{align-self:center;margin:0 auto 0 8px}
+.hrsTable{width:100%;border-collapse:collapse;font-size:15px}
+.hrsTable th,.hrsTable td{text-align:left;padding:9px 10px;border-bottom:1px solid #e3eaef}
+.hrsTable thead th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:2px solid #dce4e9}
+.hrsTable tbody th{font-weight:650}
+.hrsTable tbody th .hint{font-weight:400;font-size:12px;margin:0}
+.hrsTable .num{text-align:right;font-variant-numeric:tabular-nums}
+.hrsTable thead th:not(:first-child){text-align:right}
+.hrsTable .short{color:#8a5a00;font-weight:700}
+.hrsTable .bad{color:#a3362b;font-weight:700}
+.hrsTable tfoot th,.hrsTable tfoot td{font-weight:800;border-top:2px solid #dce4e9;border-bottom:0}
+#hrsMissing ul{margin:0;padding-left:20px}
+@media(max-width:760px){.hrsTable{font-size:13px}.hrsTable th,.hrsTable td{padding:7px 5px}}

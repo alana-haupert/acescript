@@ -1127,12 +1127,115 @@
   }
   $('repUnreadOnly').onchange = loadReports;
 
+  /* ---------- Weekly hours (supervisors) ---------- */
+  let hrsRows = [];          // last table, for the CSV download
+  const mondayOf = d => { const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+  async function loadHours() {
+    if (!supervisor || !db) return;
+    const picked = parseYmd($('hrsWeek').value) || new Date();
+    const mon = mondayOf(picked), sun = addDays(mon, 6);
+    $('hrsWeek').value = ymd(mon);
+    $('hrsRange').textContent = fmtDate(ymd(mon)) + ' – ' + fmtDate(ymd(sun));
+    $('hrsStatus').textContent = 'Loading…';
+    const { data: rows, error } = await db.from('ace_shift_reports').select('shift_date,shift_key,shift_label,attendance')
+      .gte('shift_date', ymd(mon)).lte('shift_date', ymd(sun)).order('shift_date');
+    if (error) { $('hrsStatus').textContent = /schema cache|does not exist/i.test(error.message) ? 'Shift reports aren’t set up in the database yet (see README.md).' : 'Could not load reports: ' + error.message; return; }
+    $('hrsStatus').textContent = '';
+
+    const sched = data('schedule');
+    const people = new Map();   // lower name -> totals
+    const person = name => {
+      const k = name.trim().toLowerCase();
+      if (!people.has(k)) people.set(k, { name: name.trim(), scheduled: 0, worked: 0, present: 0, late: 0, absent: 0, unknown: 0, slots: new Map() });
+      return people.get(k);
+    };
+    // Scheduled hours: from the schedule, for the whole week.
+    shiftsByPerson(sched).forEach((list, name) => { person(name).scheduled = list.reduce((t, x) => t + x.hours, 0); });
+
+    // Worked hours: one slot per person per day per time range, so someone listed in two shifts
+    // for one stretch (e.g. "Mary (4:30-7:30)") counts once. If two reports differ, the better one wins.
+    const rank = { present: 3, late: 2, absent: 1 };
+    const reported = new Set();
+    for (const r of rows || []) {
+      const dayName = dayOf(r.shift_date);
+      const time = r.shift_key.includes('|') ? r.shift_key.split('|')[1] : '';
+      const key = r.shift_date + '|' + r.shift_key;
+      reported.add(key);
+      const s = (sched.days.find(d => d.day === dayName)?.sessions || []).find(x => shiftKey(x) === r.shift_key);
+      const att = (r.attendance || []).slice();
+      if (s?.lead && !att.some(a => (a.name || '').toLowerCase() === entry(s.lead).person.toLowerCase()))
+        att.push({ name: entry(s.lead).person, hint: entry(s.lead).range, status: 'present' });
+      for (const a of att) {
+        if (!a.name) continue;
+        const range = a.hint && hoursOf(a.hint) != null ? a.hint : time;
+        const h = hoursOf(range);
+        const worked = h == null ? null : a.status === 'present' ? h : a.status === 'late' ? Math.max(0, h - (+a.minutes || 0) / 60) : 0;
+        const p = person(a.name);
+        const slot = r.shift_date + '|' + (range || r.shift_key);
+        const prev = p.slots.get(slot);
+        if (!prev || (rank[a.status] || 0) > (rank[prev.status] || 0)) p.slots.set(slot, { status: a.status, worked });
+      }
+    }
+    people.forEach(p => p.slots.forEach(x => {
+      if (x.status in rank) p[x.status]++;
+      if (x.worked == null) p.unknown++; else p.worked += x.worked;
+    }));
+
+    hrsRows = [...people.values()].filter(p => p.scheduled || p.slots.size).sort((a, b) => a.name.localeCompare(b.name));
+    const table = el('table', 'hrsTable');
+    const thead = el('thead'), hr = el('tr');
+    ['Name', 'Scheduled hours', 'Hours worked', 'On time', 'Late', 'No-show'].forEach(t => { const th = el('th', null, t); th.scope = 'col'; hr.append(th); });
+    thead.append(hr);
+    const tbody = el('tbody');
+    const tot = { scheduled: 0, worked: 0, present: 0, late: 0, absent: 0 };
+    hrsRows.forEach(p => {
+      const tr = el('tr');
+      const nameCell = el('th', null, p.name); nameCell.scope = 'row';
+      if (p.unknown) nameCell.append(el('span', 'hint', ' (' + p.unknown + ' shift' + (p.unknown === 1 ? '' : 's') + ' with no time listed, not counted)'));
+      const worked = el('td', 'num', fmtHours(p.worked));
+      tr.append(nameCell, el('td', 'num', fmtHours(p.scheduled)), worked, el('td', 'num', p.present), el('td', 'num', p.late || ''), el('td', 'num' + (p.absent ? ' bad' : ''), p.absent || ''));
+      tbody.append(tr);
+      Object.keys(tot).forEach(k => { tot[k] += p[k]; });
+    });
+    const tfoot = el('tfoot'), fr = el('tr');
+    const tl = el('th', null, 'Total'); tl.scope = 'row';
+    fr.append(tl, el('td', 'num', fmtHours(tot.scheduled)), el('td', 'num', fmtHours(tot.worked)), el('td', 'num', tot.present), el('td', 'num', tot.late), el('td', 'num', tot.absent));
+    tfoot.append(fr);
+    table.append(thead, tbody, tfoot);
+    $('hrsTable').replaceChildren(hrsRows.length ? table : el('p', 'emptyNote', 'Nobody on the schedule and no shift reports for this week.'));
+
+    // Scheduled shifts, up to today, that nobody reported on.
+    const today = ymd(new Date()), missing = [];
+    for (let i = 0; i < 7; i++) {
+      const date = ymd(addDays(mon, i));
+      if (date > today) break;
+      for (const s of sched.days.find(d => d.day === dayOf(date))?.sessions || [])
+        if (!reported.has(date + '|' + shiftKey(s))) missing.push(longDate(date) + ' · ' + shiftName(s) + (s.lead ? ' (lead: ' + entry(s.lead).person + ')' : ''));
+    }
+    $('hrsMissingCard').hidden = !missing.length;
+    const ul = el('ul'); missing.forEach(m => ul.append(el('li', null, m)));
+    $('hrsMissing').replaceChildren(ul);
+  }
+  $('hrsWeek').onchange = loadHours;
+  $('hrsPrev').onclick = () => { $('hrsWeek').value = ymd(addDays(parseYmd($('hrsWeek').value) || new Date(), -7)); loadHours(); };
+  $('hrsNext').onclick = () => { $('hrsWeek').value = ymd(addDays(parseYmd($('hrsWeek').value) || new Date(), 7)); loadHours(); };
+  $('hrsCsv').onclick = () => {
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const lines = [['Name', 'Scheduled hours', 'Hours worked', 'On time', 'Late', 'No-show'].map(q).join(',')];
+    hrsRows.forEach(p => lines.push([p.name, fmtHours(p.scheduled), fmtHours(p.worked), p.present, p.late, p.absent].map(q).join(',')));
+    const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
+    a.download = 'ACE hours week of ' + $('hrsWeek').value + '.csv';
+    document.body.append(a); a.click(); a.remove();
+  };
+
   /* ---------- Routing hook & startup ---------- */
   window.onRoute = key => {
     if (key === 'home') { renderHome(); repCountUnread(); }
     if (key === 'report') renderReportPage();
     if (key === 'training') renderLinks();
-    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); }
+    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); }
   };
 
   async function start() {
