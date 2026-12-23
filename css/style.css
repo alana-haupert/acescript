@@ -198,7 +198,7 @@ header{flex-wrap:wrap;row-gap:10px}
 .startPw .control{margin-bottom:1px;padding:11px 16px}
 @media(max-width:900px){.startPw{grid-template-columns:1fr}}
 /* Supervisor tools sections */
-.secNav{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+.secNav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
 .secBtn{display:block;background:white;border:1px solid #cad7df;border-radius:14px;padding:13px 15px;text-decoration:none;color:var(--navy);transition:.15s}
 .secBtn:hover,.secBtn:focus-visible{border-color:#537b98;background:#f4f8fb}
 .secBtn strong{display:block;font-size:15px}
@@ -361,3 +361,27 @@ header{flex-wrap:wrap;row-gap:10px}
 .noteItem .hint{font-size:13px;margin:0}
 .card>.cardHead>div:first-child label{margin-top:0}
 @media(max-width:900px){.secNav{grid-template-columns:1fr 1fr}}
+
+/* Time off */
+.toGrid{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:16px}
+#timeoffView label{display:block;font-size:13px;font-weight:700;margin:13px 0 5px}
+.toGrid label{margin-top:0!important}
+.toGrid input,.toGrid select{width:100%;border:1px solid #cbd7df;border-radius:8px;padding:10px;font:inherit;background:white}
+.toGrid select:disabled{background:#f3f6f8;color:var(--muted)}
+.toRow{padding:10px 0;border-top:1px solid #e3eaef}
+.toRow:first-child{border-top:0}
+.toRow .cardHead{align-items:center;margin-bottom:2px}
+.toRow p{margin:4px 0 0}
+.toPill{font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;vertical-align:1px;white-space:nowrap}
+.toPill.pending{background:#e6f5fc;color:#00709c}
+.toPill.approved{background:#e3f4ea;color:#1d6b3e}
+.toPill.denied{background:#fbe3e0;color:#a3362b}
+.toPill.cancelled{background:#eef1f4;color:var(--muted)}
+.toReason{white-space:pre-line;color:var(--ink)!important}
+.toReply{background:#f2faff;border:1px solid #b3e2f5;border-radius:8px;padding:8px 12px;margin-top:8px!important;white-space:pre-line}
+.toCard.pending{border-left:5px solid var(--gold)}
+.toCard h3{margin:0 0 2px}
+.toCard .hint{margin:0}
+.admin .toCard textarea{min-height:0}
+@media(max-width:760px){.toGrid{grid-template-columns:1fr}}
+@media(min-width:761px){.topNav{gap:2px}.topNav a{padding:8px 10px}}

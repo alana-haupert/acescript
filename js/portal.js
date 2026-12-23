@@ -1196,6 +1196,7 @@
 
   // Supervisors: unread count, and the list.
   let unreadNotes = 0;
+  let pendingTimeOff = 0;
   function showUnread(n) {
     unread = n;
     $('repBadge').hidden = !n; $('repBadge').textContent = n;
@@ -1203,12 +1204,13 @@
   }
   function homeSupNote() {
     if (me?.role !== 'supervisor') return;
-    const n = unread, m = unreadNotes, parts = [];
+    const n = unread, m = unreadNotes, t = pendingTimeOff, parts = [];
+    if (t) parts.push(t + ' time off request' + (t === 1 ? '' : 's') + ' to review');
     if (n) parts.push(n + ' unread shift report' + (n === 1 ? '' : 's'));
-    if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's'));
-    $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(' and ') + ' from leads.' : 'No unread shift reports or notes from leads. Leading a shift yourself? You can send a report too.';
-    $('homeReportLink').textContent = n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
-    $('homeReportLink').href = n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
+    if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's') + ' from leads');
+    $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nothing new: no time off requests, shift reports or notes waiting. Leading a shift yourself? You can send a report too.';
+    $('homeReportLink').textContent = t ? 'Review time off →' : n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
+    $('homeReportLink').href = t ? '#supervisor/timeoff' : n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
   }
   async function repCountUnread() {
     if (!supervisor || !db) return;
@@ -1451,13 +1453,131 @@
     }));
   }
 
+  /* ---------- Time off ---------- */
+  const TO_STATUS = { pending: 'Pending', approved: 'Approved', denied: 'Denied', cancelled: 'Cancelled' };
+  const toWhen = r => r.start_date === r.end_date
+    ? longDate(r.start_date) + ' · ' + (r.shift || 'All day')
+    : fmtDate(r.start_date) + ' – ' + fmtDate(r.end_date) + ' · All day';
+  const notSetUp = e => /schema cache|does not exist/i.test(e.message);
+
+  function toFillShifts() {
+    const date = $('toStart').value, multi = $('toEnd').value && $('toEnd').value > date;
+    const day = date ? schedFor(weekKey(date)).days.find(d => d.day === dayOf(date)) : null;
+    const prev = $('toShift').value;
+    $('toShift').replaceChildren(new Option('All day', ''), ...(multi ? [] : (day?.sessions || []).map(s => new Option(shiftName(s), shiftName(s)))));
+    $('toShift').value = [...$('toShift').options].some(o => o.value === prev) ? prev : '';
+    $('toShift').disabled = multi;
+  }
+  $('toStart').onchange = toFillShifts;
+  $('toEnd').onchange = toFillShifts;
+
+  $('toSend').onclick = async () => {
+    const start = $('toStart').value, end = $('toEnd').value || start, today = ymd(new Date());
+    if (!start) { $('toStatus').textContent = 'Choose the date you need off.'; return; }
+    if (start < today) { $('toStatus').textContent = 'Choose today or a later date.'; return; }
+    if (end < start) { $('toStatus').textContent = 'The “through” date is before the first date.'; return; }
+    $('toSend').disabled = true; $('toStatus').textContent = 'Sending…';
+    const { error } = await db.from('ace_time_off').insert({ user_id: me.id, start_date: start, end_date: end, shift: end > start ? '' : $('toShift').value, reason: $('toReason').value.trim() });
+    $('toSend').disabled = false;
+    if (error) { $('toStatus').textContent = notSetUp(error) ? 'Time off requests aren’t set up in the database yet (see README.md).' : 'Could not send: ' + error.message; return; }
+    $('toStart').value = $('toEnd').value = $('toReason').value = ''; toFillShifts();
+    $('toStatus').textContent = 'Sent. You’ll see the supervisor’s answer below.';
+    loadMyTimeOff();
+  };
+
+  async function loadMyTimeOff() {
+    const { data: rows, error } = await db.from('ace_time_off').select('*').eq('user_id', me.id).order('start_date', { ascending: false }).limit(20);
+    if (error) { $('toMine').replaceChildren(el('p', 'emptyNote', notSetUp(error) ? 'Time off requests aren’t set up yet.' : 'Could not load your requests.')); return; }
+    if (!rows.length) { $('toMine').replaceChildren(el('p', 'emptyNote', 'You haven’t asked for any time off yet.')); return; }
+    $('toMine').replaceChildren(...rows.map(r => {
+      const row = el('div', 'toRow');
+      const head = el('div', 'cardHead');
+      const t = el('div'); t.append(el('strong', null, toWhen(r)), document.createTextNode(' '), el('span', 'toPill ' + r.status, TO_STATUS[r.status] || r.status));
+      head.append(t);
+      if (r.status === 'pending') head.append(smallBtn('Cancel request', '', async () => {
+        if (!confirm('Cancel this time off request?')) return;
+        const { error: e } = await db.from('ace_time_off').update({ status: 'cancelled' }).eq('id', r.id);
+        if (e) $('toStatus').textContent = 'Could not cancel: ' + e.message; else loadMyTimeOff();
+      }));
+      row.append(head);
+      if (r.reason) row.append(el('p', 'toReason', r.reason));
+      if (r.reply) { const p = el('p', 'toReply'); p.append(el('strong', null, 'Supervisor: '), document.createTextNode(r.reply)); row.append(p); }
+      return row;
+    }));
+  }
+
+  function renderTimeOffPage() {
+    if (!db || !me) return;
+    toFillShifts();
+    loadMyTimeOff();
+  }
+
+  // Supervisors
+  async function toCountPending() {
+    if (!supervisor || !db) return;
+    const { count, error } = await db.from('ace_time_off').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+    if (error) return;
+    pendingTimeOff = count || 0;
+    $('toBadge').hidden = !pendingTimeOff; $('toBadge').textContent = pendingTimeOff;
+    homeSupNote();
+  }
+  async function loadTimeOff() {
+    if (!supervisor || !db) return;
+    let q = db.from('ace_time_off').select('*').order('start_date', { ascending: true }).limit(200);
+    if ($('toPendingOnly').checked) q = q.eq('status', 'pending');
+    const [{ data: rows, error }, { data: staffRows }] = await Promise.all([q, db.from('ace_staff').select('user_id,name,email,role')]);
+    if (error) { $('toListStatus').textContent = notSetUp(error) ? 'Time off requests aren’t set up in the database yet (see README.md).' : 'Could not load requests: ' + error.message; return; }
+    $('toListStatus').textContent = '';
+    toCountPending();
+    const staffById = new Map((staffRows || []).map(p => [p.user_id, p]));
+    // Pending first (soonest first), then everything else (most recent first).
+    const pending = rows.filter(r => r.status === 'pending');
+    const rest = rows.filter(r => r.status !== 'pending').sort((a, b) => b.start_date.localeCompare(a.start_date));
+    if (!rows.length) { $('toList').replaceChildren(el('p', 'card emptyNote', $('toPendingOnly').checked ? 'No pending requests.' : 'No time off requests yet.')); return; }
+    $('toList').replaceChildren(...[...pending, ...rest].map(r => {
+      const who = staffById.get(r.user_id);
+      const c = el('div', 'card toCard ' + r.status);
+      const head = el('div', 'cardHead');
+      const t = el('div');
+      const h = el('h3', null, toWhen(r)); h.append(document.createTextNode(' '), el('span', 'toPill ' + r.status, TO_STATUS[r.status] || r.status));
+      const by = el('p', 'repBy');
+      by.append(el('span', null, 'From '), el('strong', null, who?.name || r.user_name || 'Unknown'));
+      if (who?.email) by.append(document.createTextNode(' (' + who.email + ')'));
+      if (who?.role) by.append(document.createTextNode(' · ' + (ROLE_NAMES[who.role] || who.role)));
+      t.append(h, by, el('p', 'hint', 'Asked ' + new Date(r.created_at).toLocaleString() + (r.decided_at ? ' · decided ' + new Date(r.decided_at).toLocaleString() : '')));
+      head.append(t);
+      head.append(smallBtn('Delete', 'danger', async () => {
+        if (!confirm('Delete this request? This can’t be undone.')) return;
+        const { error: e } = await db.from('ace_time_off').delete().eq('id', r.id);
+        if (e) $('toListStatus').textContent = 'Could not delete: ' + e.message; else loadTimeOff();
+      }));
+      c.append(head);
+      if (r.reason) { const p = el('p', 'toReason'); p.append(el('strong', null, 'Reason: '), document.createTextNode(r.reason)); c.append(p); }
+      if (r.status === 'cancelled') { c.append(el('p', 'hint', 'They cancelled this request.')); return c; }
+      const replyId = 'toReply_' + r.id;
+      const lab = el('label', null, 'Reply (optional, they’ll see it)'); lab.htmlFor = replyId;
+      const reply = el('textarea'); reply.id = replyId; reply.rows = 2; reply.maxLength = 2000; reply.value = r.reply || '';
+      const decide = async status => {
+        const { error: e } = await db.from('ace_time_off').update({ status, reply: reply.value.trim(), decided_at: new Date().toISOString(), decided_by: me.id }).eq('id', r.id);
+        if (e) $('toListStatus').textContent = 'Could not save: ' + e.message; else loadTimeOff();
+      };
+      const btns = el('div', 'btnRow');
+      if (r.status !== 'approved') btns.append(smallBtn(r.status === 'denied' ? 'Change to approved' : 'Approve', 'primary', () => decide('approved')));
+      if (r.status !== 'denied') btns.append(smallBtn(r.status === 'approved' ? 'Change to denied' : 'Deny', 'danger', () => decide('denied')));
+      c.append(lab, reply, btns);
+      return c;
+    }));
+  }
+  $('toPendingOnly').onchange = loadTimeOff;
+
   /* ---------- Routing hook & startup ---------- */
   window.onRoute = key => {
-    if (key === 'home') { renderHome(); repCountUnread(); noteCountUnread(); }
+    if (key === 'home') { renderHome(); repCountUnread(); noteCountUnread(); toCountPending(); }
     if (key === 'report') renderReportPage();
     if (key === 'notes' && isLead()) loadMyNotes();
+    if (key === 'timeoff') renderTimeOffPage();
     if (key === 'training') renderLinks();
-    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); }
+    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); loadTimeOff(); }
   };
 
   async function start() {
@@ -1465,7 +1585,7 @@
     if (!db) { authMsg('Shared backend not configured. See README.md.'); return; }
     const { data: { session } } = await db.auth.getSession();
     if (session) await afterSignIn();
-    setInterval(() => { if (me) { loadContent(); repCountUnread(); noteCountUnread(); } }, CFG.REFRESH_MS || 30000);
+    setInterval(() => { if (me) { loadContent(); repCountUnread(); noteCountUnread(); toCountPending(); } }, CFG.REFRESH_MS || 30000);
   }
   start();
 })();

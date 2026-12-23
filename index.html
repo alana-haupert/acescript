@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223n">
+<link rel="stylesheet" href="css/style.css?v=20261223o">
 </head>
 <body>
 <header>
@@ -14,7 +14,7 @@
     <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>Caller Portal</small></span>
   </a>
   <div class="headRight" id="headRight" hidden>
-    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift report</a><a href="#notes" id="navNotes" class="leadOnly" hidden>Notes</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
+    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift report</a><a href="#notes" id="navNotes" class="leadOnly" hidden>Notes</a><a href="#timeoff" id="navTimeOff">Time off</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
     <div class="who"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign out</button></div>
   </div>
 </header>
@@ -253,6 +253,32 @@
   </div>
 </section>
 
+<section id="timeoffView" class="sitePage" hidden aria-labelledby="toTitle">
+  <div class="adminHead">
+    <div>
+      <div class="eyebrow">Time off</div>
+      <h1 id="toTitle">Request time off</h1>
+      <p class="hint">Ask for a day or shift off. A supervisor will approve or deny it, and you'll see the answer here.</p>
+    </div>
+    <a class="control supOnly editLink" href="#supervisor/timeoff" hidden>Review requests →</a>
+  </div>
+  <div class="card">
+    <div class="toGrid">
+      <div><label for="toStart">Date</label><input id="toStart" type="date"></div>
+      <div><label for="toEnd">Through (optional, for more than one day)</label><input id="toEnd" type="date"></div>
+      <div><label for="toShift">Shift</label><select id="toShift"></select></div>
+    </div>
+    <label for="toReason">Reason</label>
+    <textarea id="toReason" class="repNotes" rows="3" maxlength="2000" placeholder="e.g., Exam that evening, family trip"></textarea>
+    <div class="btnRow"><button class="control primary" id="toSend" type="button">Send request</button></div>
+    <p class="pubStatus" id="toStatus" role="status"></p>
+  </div>
+  <div class="card">
+    <h2>Your requests</h2>
+    <div id="toMine"></div>
+  </div>
+</section>
+
 <section id="adminView" class="admin adminPage" hidden aria-labelledby="adminTitle">
   <div class="adminHead">
     <div>
@@ -274,6 +300,7 @@
       <a class="secBtn" href="#supervisor/reports" data-sec="reports"><strong>Shift reports <span class="repBadge" id="repBadge" hidden></span></strong><span>Attendance and notes from leads</span></a>
       <a class="secBtn" href="#supervisor/hours" data-sec="hours"><strong>Weekly hours</strong><span>Hours worked, from shift reports</span></a>
       <a class="secBtn" href="#supervisor/notes" data-sec="notes"><strong>Notes from leads <span class="repBadge" id="noteBadge" hidden></span></strong><span>Notes leads send you</span></a>
+      <a class="secBtn" href="#supervisor/timeoff" data-sec="timeoff"><strong>Time off requests <span class="repBadge" id="toBadge" hidden></span></strong><span>Approve or deny requests</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
@@ -505,6 +532,15 @@
       </div>
     </div>
 
+    <div class="secPanel" id="tabTimeOff" hidden>
+      <div class="card">
+        <div class="cardHead"><h2>Time off requests</h2><label class="check"><input id="toPendingOnly" type="checkbox" checked> Only show pending</label></div>
+        <p class="hint">Requests from callers and leads, pending first. Add a reply if you like (they'll see it), then approve or deny. Approved time off doesn't change the schedule by itself: plan that week in Schedule if needed.</p>
+        <p class="pubStatus" id="toListStatus" role="status"></p>
+      </div>
+      <div id="toList"></div>
+    </div>
+
     <div class="secPanel" id="tabPeople" hidden>
       <div class="card">
         <h2>Starting password</h2>
@@ -539,10 +575,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223n"></script>
-<script src="js/script-default.js?v=20261223n"></script>
-<script src="js/app.js?v=20261223n"></script>
-<script src="js/planned-giving-default.js?v=20261223n"></script>
-<script src="js/portal.js?v=20261223n"></script>
+<script src="js/config.js?v=20261223o"></script>
+<script src="js/script-default.js?v=20261223o"></script>
+<script src="js/app.js?v=20261223o"></script>
+<script src="js/planned-giving-default.js?v=20261223o"></script>
+<script src="js/portal.js?v=20261223o"></script>
 </body>
 </html>
