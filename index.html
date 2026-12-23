@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223g">
+<link rel="stylesheet" href="css/style.css?v=20261223h">
 </head>
 <body>
 <header>
@@ -186,10 +186,11 @@
     <div>
       <div class="eyebrow">Training</div>
       <h1 id="linksTitle">Training</h1>
-      <p class="hint">Training sites and courses for ACE callers. Each opens in a new tab.</p>
+      <p class="hint">Complete these steps in order. Each link opens in a new tab.</p>
     </div>
     <a class="control supOnly editLink" href="#supervisor/training" hidden>✎ Edit training</a>
   </div>
+  <div id="stepList"></div>
   <div id="linkList"></div>
 </section>
 
@@ -407,8 +408,14 @@
 
     <div class="secPanel" id="tabLinks" hidden>
       <div class="card">
-        <h2>Training page</h2>
-        <p class="hint">Everything on the Training page, in this order. Web addresses must start with https://. Use the group to put links under headings; leave it empty to list a link under "General".</p>
+        <h2>Training steps</h2>
+        <p class="hint">Shown first on the Training page, numbered in this order. The link and note are optional. Web addresses must start with https://.</p>
+        <div id="stepsEdit"></div>
+        <button class="control" id="addStep" type="button">+ Add step</button>
+      </div>
+      <div class="card">
+        <h2>Training sites</h2>
+        <p class="hint">Listed below the steps. Use the group to put links under headings; leave it empty to list a link under "General".</p>
       </div>
       <div id="linksEdit"></div>
       <div class="card publishCard">
@@ -485,10 +492,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223g"></script>
-<script src="js/script-default.js?v=20261223g"></script>
-<script src="js/app.js?v=20261223g"></script>
-<script src="js/planned-giving-default.js?v=20261223g"></script>
-<script src="js/portal.js?v=20261223g"></script>
+<script src="js/config.js?v=20261223h"></script>
+<script src="js/script-default.js?v=20261223h"></script>
+<script src="js/app.js?v=20261223h"></script>
+<script src="js/planned-giving-default.js?v=20261223h"></script>
+<script src="js/portal.js?v=20261223h"></script>
 </body>
 </html>

@@ -301,3 +301,16 @@ header{flex-wrap:wrap;row-gap:10px}
 .hrsTable tfoot th,.hrsTable tfoot td{font-weight:800;border-top:2px solid #dce4e9;border-bottom:0}
 #hrsMissing ul{margin:0;padding-left:20px}
 @media(max-width:760px){.hrsTable{font-size:13px}.hrsTable th,.hrsTable td{padding:7px 5px}}
+
+/* Training steps */
+.stepList{list-style:none;padding:0;margin:0 0 8px;counter-reset:step}
+.step{counter-increment:step;display:grid;grid-template-columns:52px 1fr;gap:16px;align-items:start}
+.step::before{content:counter(step);display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--navy);font-weight:800;font-size:20px}
+.stepBody h2{margin:6px 0 4px}
+.stepBody p{margin:0 0 12px}
+.stepBody .control{display:inline-block;text-decoration:none}
+.stepNote{margin:14px 0 0!important;background:#f2faff;border:1px solid #b3e2f5;border-radius:10px;padding:10px 14px;font-size:14px}
+.stepEdit{display:block}
+.stepEdit .cardHead .btnRow{margin:0}
+#addStep{margin-top:4px}
+@media(max-width:760px){.step{grid-template-columns:1fr}}

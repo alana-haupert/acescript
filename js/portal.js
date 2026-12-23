@@ -14,8 +14,15 @@
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links'];
   const LINKS_DEFAULT = [
-    { id: 'absorb', group: 'Training sites', title: 'USU Absorb', url: 'https://usu.myabsorb.com/#/dashboard', desc: 'USU’s training system: your assigned courses and progress.' },
+    { id: 'absorb', group: 'Training sites', title: 'Learn Blue (USU Absorb)', url: 'https://usu.myabsorb.com/#/dashboard', desc: 'USU’s training system: your assigned courses and progress.' },
     { id: 'callermax', group: 'Training sites', title: 'CallerMax Learning', url: 'https://learning.callermax.com/', desc: 'Online training courses for callers.' }
+  ];
+  const STEPS_DEFAULT = [
+    { id: 'learnblue', title: 'Complete your Learn Blue training', url: 'https://usu.myabsorb.com/#/dashboard', button: 'Open Learn Blue',
+      text: 'Start in Learn Blue (USU Absorb). Sign in and finish any training assigned to you there before moving on.', note: '' },
+    { id: 'callermax', title: 'Complete your CallerMax training', url: 'https://learning.callermax.com/', button: 'Open CallerMax Learning',
+      text: 'Once your Learn Blue training is done, complete your caller training in CallerMax Learning.',
+      note: 'CallerMax training is renewed at the beginning of each semester, so you’ll complete it again at the start of every new semester.' }
   ];
 
   const store = {};          // key -> { data, at } as last loaded / published
@@ -168,7 +175,11 @@
     }
     if (key === 'links') {
       const src = Array.isArray(d.links) ? d.links : LINKS_DEFAULT;
-      return { links: src.filter(isObj).map(l => ({ id: l.id || newId(), group: l.group || '', title: l.title || '', url: l.url || '', desc: l.desc || '' })) };
+      const steps = Array.isArray(d.steps) ? d.steps : STEPS_DEFAULT;
+      return {
+        steps: steps.filter(isObj).map(s => ({ id: s.id || newId(), title: s.title || '', text: s.text || '', url: s.url || '', button: s.button || '', note: s.note || '' })),
+        links: src.filter(isObj).map(l => ({ id: l.id || newId(), group: l.group || '', title: l.title || '', url: l.url || '', desc: l.desc || '' }))
+      };
     }
     // Announcements: a list of posts. (Older data held a single "text" message.)
     let items = (Array.isArray(d.items) ? d.items : []).filter(isObj).map(a => ({
@@ -212,6 +223,10 @@
     if (key === 'campaigns') d.campaigns.forEach((c, i) => {
       if (!c.name.trim()) out.push(`Campaign ${i + 1} needs a name.`);
       if (c.start && c.end && c.end < c.start) out.push(`${c.name || 'Campaign ' + (i + 1)} ends before it starts.`);
+    });
+    if (key === 'links') d.steps.forEach((s, i) => {
+      if (!s.title.trim()) out.push(`Step ${i + 1} needs a title.`);
+      if (s.url && !/^https:\/\/\S+$/.test(s.url)) out.push(`Step ${i + 1}: the web address must start with https://.`);
     });
     if (key === 'links') d.links.forEach((l, i) => {
       if (!l.title.trim()) out.push(`Link ${i + 1} needs a name.`);
@@ -520,6 +535,21 @@
 
   /* ---------- Training page (stored as "links") ---------- */
   function renderLinks() {
+    const steps = data('links').steps.filter(s => s.title);
+    const ol = el('ol', 'stepList');
+    steps.forEach(s => {
+      const li = el('li', 'card step');
+      const body = el('div', 'stepBody');
+      body.append(el('h2', null, s.title));
+      if (s.text) body.append(el('p', 'prose', s.text));
+      if (/^https:\/\//.test(s.url)) {
+        const a = el('a', 'control primary', (s.button || 'Open') + ' ↗'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener';
+        body.append(a);
+      }
+      if (s.note) { const n = el('p', 'stepNote'); n.append(el('strong', null, 'Note: '), document.createTextNode(s.note)); body.append(n); }
+      li.append(body); ol.append(li);
+    });
+    $('stepList').replaceChildren(...(steps.length ? [ol] : []));
     const groups = new Map();
     data('links').links.filter(l => l.title && /^https:\/\//.test(l.url)).forEach(l => {
       const g = l.group.trim() || 'General';
@@ -540,7 +570,7 @@
       });
       c.append(grid); out.push(c);
     });
-    if (!out.length) out.push(el('p', 'emptyNote', 'No training links yet.'));
+    if (!out.length && !steps.length) out.push(el('p', 'emptyNote', 'No training links yet.'));
     $('linkList').replaceChildren(...out);
   }
 
@@ -766,6 +796,24 @@
     const d = drafts.links; if (!d) return;
     const dirtyNow = () => markDirtyKey('links');
     const redraw = () => { dirtyNow(); renderLinksEditor(); };
+    $('stepsEdit').replaceChildren(...d.steps.map((s, i) => {
+      const c = el('div', 'listEdit stepEdit');
+      const head = el('div', 'cardHead');
+      const move = el('span', 'btnRow');
+      if (i > 0) move.append(smallBtn('↑', '', () => { d.steps.splice(i - 1, 0, d.steps.splice(i, 1)[0]); redraw(); }, 'Move step ' + (i + 1) + ' up'));
+      if (i < d.steps.length - 1) move.append(smallBtn('↓', '', () => { d.steps.splice(i + 1, 0, d.steps.splice(i, 1)[0]); redraw(); }, 'Move step ' + (i + 1) + ' down'));
+      move.append(smallBtn('Remove', 'danger', () => { if (confirm('Remove step ' + (i + 1) + '?')) { d.steps.splice(i, 1); redraw(); } }));
+      head.append(el('h3', null, 'Step ' + (i + 1)), move);
+      const grid = el('div', 'linkEditGrid');
+      grid.append(
+        field('Title', 'text', s.title, v => { s.title = v; dirtyNow(); }),
+        field('Link (optional)', 'url', s.url, v => { s.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' }),
+        field('Button text', 'text', s.button, v => { s.button = v; dirtyNow(); }, { placeholder: 'e.g., Open Learn Blue' }));
+      c.append(head, grid,
+        field('What to do', 'textarea', s.text, v => { s.text = v; dirtyNow(); }, { rows: 2 }),
+        field('Note (optional)', 'textarea', s.note, v => { s.note = v; dirtyNow(); }, { rows: 2 }));
+      return c;
+    }));
     $('linksEdit').replaceChildren(...d.links.map((l, i) => {
       const c = el('div', 'card linkEdit');
       const head = el('div', 'cardHead');
@@ -783,6 +831,7 @@
       return c;
     }));
   }
+  $('addStep').onclick = () => { drafts.links.steps.push({ id: newId(), title: '', text: '', url: '', button: '', note: '' }); markDirtyKey('links'); renderLinksEditor(); };
   $('addLink').onclick = () => { drafts.links.links.push({ id: newId(), group: '', title: '', url: '', desc: '' }); markDirtyKey('links'); renderLinksEditor(); };
 
   $('annForm').onsubmit = async e => {
