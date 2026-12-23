@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223i">
+<link rel="stylesheet" href="css/style.css?v=20261223j">
 </head>
 <body>
 <header>
@@ -160,10 +160,16 @@
       <select id="findName"><option value="">Everyone</option></select>
     </div>
   </div>
+  <div class="weekNav card">
+    <button class="control" id="wkPrev" type="button">‹ Previous week</button>
+    <div class="weekLabel"><strong id="wkLabel"></strong> <span class="statusPill soon" id="wkTag" hidden>Special schedule</span></div>
+    <button class="control" id="wkThis" type="button">This week</button>
+    <button class="control" id="wkNext" type="button">Next week ›</button>
+  </div>
   <p class="findSummary" id="findSummary" hidden></p>
   <div class="dayList" id="dayList"></div>
   <details class="card hoursCard">
-    <summary><h2>Hours scheduled this week</h2></summary>
+    <summary><h2>Hours scheduled for this week</h2></summary>
     <div class="hoursTable" id="hoursTable"></div>
   </details>
 </section>
@@ -331,11 +337,23 @@
 
     <div class="secPanel" id="tabSched" hidden>
       <div class="card">
-        <h2>Weekly schedule</h2>
-        <p class="hint">For each day, add the shifts with their time, lead and callers (one name per line). If someone works different hours, put them in brackets after their name, for example <em>Mary (4:30-7:30)</em>. Hours are worked out from the times.</p>
+        <h2>Schedule</h2>
+        <p class="hint">The <strong>regular weekly schedule</strong> is used for every week unless you plan a specific week. To change one week in advance (a holiday, training, a short week), choose its date under "Plan a specific week" and edit it; other weeks keep the regular schedule.</p>
+        <div class="weekPick">
+          <div><label for="schedWhich">Schedule to edit</label><select id="schedWhich"></select></div>
+          <div><label for="schedNewWeek">Plan a specific week</label>
+            <div class="inlineRow"><input id="schedNewWeek" type="date"><button class="control" id="schedAddWeek" type="button">Set up this week</button></div></div>
+        </div>
+        <div class="weekBar" id="schedWeekBar" hidden>
+          <p id="schedWhichHint"></p>
+          <div class="btnRow">
+            <button class="control" id="schedCopyRegular" type="button">Start over from the regular schedule</button>
+            <button class="control danger" id="schedRemoveWeek" type="button">Remove this week's plan</button>
+          </div>
+        </div>
         <div class="twoCol">
-          <div><label for="schedTitleIn">Schedule title</label><input id="schedTitleIn" placeholder="e.g., Spring schedule"></div>
-          <div><label for="schedNoteIn">Note under the title</label><input id="schedNoteIn" placeholder="e.g., Week of January 11 to 16"></div>
+          <div id="schedTitleWrap"><label for="schedTitleIn">Schedule title</label><input id="schedTitleIn" placeholder="e.g., Spring schedule"></div>
+          <div><label for="schedNoteIn" id="schedNoteLabel">Note under the title</label><input id="schedNoteIn" placeholder="e.g., No shifts on Monday for the holiday"></div>
         </div>
       </div>
       <div id="schedDays"></div>
@@ -492,10 +510,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223i"></script>
-<script src="js/script-default.js?v=20261223i"></script>
-<script src="js/app.js?v=20261223i"></script>
-<script src="js/planned-giving-default.js?v=20261223i"></script>
-<script src="js/portal.js?v=20261223i"></script>
+<script src="js/config.js?v=20261223j"></script>
+<script src="js/script-default.js?v=20261223j"></script>
+<script src="js/app.js?v=20261223j"></script>
+<script src="js/planned-giving-default.js?v=20261223j"></script>
+<script src="js/portal.js?v=20261223j"></script>
 </body>
 </html>

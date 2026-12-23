@@ -323,3 +323,17 @@ header{flex-wrap:wrap;row-gap:10px}
 .campLinkEdit .control{margin-top:36px}
 .campLinkEdit>*{min-width:0}
 @media(max-width:760px){.campLinkEdit{grid-template-columns:1fr}.campLinkEdit .control{margin-top:8px}}
+
+/* Planning weeks ahead */
+.weekNav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px}
+.weekLabel{margin-right:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.weekNav .control:disabled{opacity:.45}
+.weekPick{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:end;margin-bottom:6px}
+.weekPick label{margin-top:0}
+.inlineRow{display:flex;gap:8px}
+.inlineRow input{flex:1;min-width:0}
+.inlineRow .control{white-space:nowrap}
+.weekBar{background:#f2faff;border:1px solid #b3e2f5;border-radius:10px;padding:10px 14px;margin:12px 0 4px}
+.weekBar p{margin:0;color:var(--ink)!important;font-weight:600}
+.weekBar .btnRow{margin-top:8px}
+@media(max-width:760px){.weekPick{grid-template-columns:1fr}.weekLabel{width:100%}}

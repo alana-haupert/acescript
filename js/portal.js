@@ -137,17 +137,16 @@
   function normalize(key, data) {
     const d = isObj(data) ? data : {};
     if (key === 'schedule') {
-      const byDay = new Map((Array.isArray(d.days) ? d.days : []).filter(isObj).map(x => [x.day, x]));
-      return {
-        title: d.title || 'Schedule', note: d.note || '',
-        days: DAYS.map(day => ({
+      const normDays = list => { const byDay = new Map((Array.isArray(list) ? list : []).filter(isObj).map(x => [x.day, x])); return DAYS.map(day => ({
           day,
           sessions: (byDay.get(day)?.sessions || []).filter(isObj).map(s => ({
             label: s.label || '', time: s.time || '', lead: s.lead || '',
             callers: Array.isArray(s.callers) ? s.callers.map(String) : lines(String(s.callers || ''))
           }))
-        }))
-      };
+        })); };
+      const weeks = {};
+      if (isObj(d.weeks)) for (const [k, w] of Object.entries(d.weeks)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(w)) weeks[k] = { note: w.note || '', days: normDays(w.days) };
+      return { title: d.title || 'Schedule', note: d.note || '', days: normDays(d.days), weeks };
     }
     if (key === 'campaigns') {
       return {
@@ -314,6 +313,17 @@
   }
   const fmtHours = h => (Math.round(h * 100) / 100).toString();
 
+  // Weeks run Monday to Sunday. A week can have its own plan; otherwise the regular schedule applies.
+  const mondayOf = d => { const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const weekKey = dateOrYmd => ymd(mondayOf(typeof dateOrYmd === 'string' ? parseYmd(dateOrYmd) || new Date() : dateOrYmd));
+  function schedFor(monYmd, sched = data('schedule')) {
+    const w = sched.weeks[monYmd];
+    return { title: sched.title, note: w ? (w.note || sched.note) : sched.note, days: w ? w.days : sched.days, custom: !!w };
+  }
+  const weekRange = monYmd => fmtDate(monYmd) + ' – ' + fmtDate(ymd(addDays(parseYmd(monYmd), 6)));
+  let viewWeek = '';         // Monday of the week shown on the Schedule page
+
   /* ---------- Schedule page ---------- */
   function sessionCard(s, who, compact) {
     const card = el('div', 'session');
@@ -335,7 +345,12 @@
   }
 
   function renderSchedule() {
-    const sched = data('schedule');
+    const thisWeek = weekKey(new Date());
+    if (!viewWeek) viewWeek = thisWeek;
+    const sched = schedFor(viewWeek);
+    $('wkLabel').textContent = (viewWeek === thisWeek ? 'This week: ' : 'Week of ') + weekRange(viewWeek);
+    $('wkTag').hidden = !sched.custom;
+    $('wkThis').disabled = viewWeek === thisWeek;
     $('schedTitle').textContent = sched.title || 'Schedule';
     $('schedNoteText').textContent = sched.note || '';
     const byPerson = shiftsByPerson(sched);
@@ -348,11 +363,11 @@
     if (sel) {
       const list = byPerson.get(sel) || [];
       const hrs = list.reduce((a, x) => a + x.hours, 0);
-      $('findSummary').textContent = `${sel}: ${list.length} shift${list.length === 1 ? '' : 's'} this week, ${fmtHours(hrs)} hours.`;
+      $('findSummary').textContent = `${sel}: ${list.length} shift${list.length === 1 ? '' : 's'} that week, ${fmtHours(hrs)} hours.`;
     }
     $('findSummary').hidden = !sel;
 
-    const today = todayName();
+    const today = viewWeek === thisWeek ? todayName() : '';
     const rows = sched.days.filter(d => d.sessions.length || d.day !== 'Sunday').map(d => {
       const row = el('div', 'dayRow' + (d.day === today ? ' today' : ''));
       const name = el('div', 'dayName');
@@ -383,6 +398,9 @@
     $('hoursTable').replaceChildren(table);
   }
   $('findName').onchange = renderSchedule;
+  $('wkPrev').onclick = () => { viewWeek = ymd(addDays(parseYmd(viewWeek), -7)); renderSchedule(); };
+  $('wkNext').onclick = () => { viewWeek = ymd(addDays(parseYmd(viewWeek), 7)); renderSchedule(); };
+  $('wkThis').onclick = () => { viewWeek = weekKey(new Date()); renderSchedule(); };
 
   function setupNote() {
     return el('p', 'setupNote', contentError === 'setup'
@@ -614,16 +632,15 @@
       return post;
     }));
 
-    const sched = data('schedule');
-    const today = sched.days.find(d => d.day === todayName());
+    const today = schedFor(weekKey(new Date())).days.find(d => d.day === todayName());
     const box = [];
     if (today && today.sessions.length) today.sessions.forEach(s => box.push(sessionCard(s, '', true)));
     else {
       box.push(el('p', 'emptyNote', 'No shifts scheduled today.'));
-      const idx = DAYS.indexOf(todayName());
-      for (let i = 1; i < 7; i++) {
-        const d = sched.days[(idx + i) % 7];
-        if (d.sessions.length) { box.push(el('p', 'nextShift', `Next shifts: ${d.day}, ${d.sessions.map(s => s.time || s.label).join(' and ')}.`)); break; }
+      for (let i = 1; i <= 14; i++) {
+        const date = addDays(new Date(), i);
+        const d = schedFor(weekKey(date)).days.find(x => x.day === DAYS[(date.getDay() + 6) % 7]);
+        if (d.sessions.length) { box.push(el('p', 'nextShift', `Next shifts: ${i < 7 ? d.day : fmtDate(ymd(date))}, ${d.sessions.map(s => s.time || s.label).join(' and ')}.`)); break; }
       }
     }
     $('homeToday').replaceChildren(...box);
@@ -671,10 +688,23 @@
     return b;
   }
 
+  let editWeek = 'regular';  // which schedule the editor shows: 'regular' or a Monday date
   function renderScheduleEditor() {
-    const d = drafts.schedule; if (!d) return;
+    const all = drafts.schedule; if (!all) return;
     const dirtyNow = () => markDirtyKey('schedule');
-    $('schedTitleIn').value = d.title; $('schedTitleIn').oninput = () => { d.title = $('schedTitleIn').value; dirtyNow(); };
+    if (editWeek !== 'regular' && !all.weeks[editWeek]) editWeek = 'regular';
+    const thisWeek = weekKey(new Date());
+    const keys = Object.keys(all.weeks).sort();
+    $('schedWhich').replaceChildren(new Option('Regular weekly schedule', 'regular'),
+      ...keys.map(k => new Option('Week of ' + weekRange(k) + (k < thisWeek ? ' (past)' : k === thisWeek ? ' (this week)' : ''), k)));
+    $('schedWhich').value = editWeek;
+    const regular = editWeek === 'regular';
+    const d = regular ? all : all.weeks[editWeek];
+    $('schedWeekBar').hidden = regular;
+    $('schedWhichHint').textContent = regular ? '' : 'You’re editing the plan for the week of ' + weekRange(editWeek) + '. It replaces the regular schedule for that week only.';
+    $('schedTitleWrap').hidden = !regular;
+    $('schedNoteLabel').textContent = regular ? 'Note under the title' : 'Note for this week (optional)';
+    $('schedTitleIn').value = all.title; $('schedTitleIn').oninput = () => { all.title = $('schedTitleIn').value; dirtyNow(); };
     $('schedNoteIn').value = d.note; $('schedNoteIn').oninput = () => { d.note = $('schedNoteIn').value; dirtyNow(); };
     $('schedDays').replaceChildren(...d.days.map(day => {
       const card = el('div', 'card dayEdit');
@@ -698,6 +728,27 @@
       return card;
     }));
   }
+
+  $('schedWhich').onchange = () => { editWeek = $('schedWhich').value; renderScheduleEditor(); };
+  $('schedAddWeek').onclick = () => {
+    const picked = parseYmd($('schedNewWeek').value);
+    if (!picked) { pubStatus('schedule', 'Choose a date in the week you want to plan.'); return; }
+    const k = weekKey(picked), all = drafts.schedule;
+    if (!all.weeks[k]) { all.weeks[k] = { note: '', days: clone(all.days) }; markDirtyKey('schedule'); }
+    editWeek = k; $('schedNewWeek').value = '';
+    renderScheduleEditor();
+    pubStatus('schedule', 'Planning the week of ' + weekRange(k) + '. It starts as a copy of the regular schedule; change it, then click Publish schedule.');
+  };
+  $('schedCopyRegular').onclick = () => {
+    if (editWeek === 'regular' || !confirm('Replace this week’s shifts with a copy of the regular schedule?')) return;
+    drafts.schedule.weeks[editWeek].days = clone(drafts.schedule.days);
+    markDirtyKey('schedule'); renderScheduleEditor();
+  };
+  $('schedRemoveWeek').onclick = () => {
+    if (editWeek === 'regular' || !confirm('Remove the plan for the week of ' + weekRange(editWeek) + '? That week will use the regular schedule. Click Publish schedule afterwards.')) return;
+    delete drafts.schedule.weeks[editWeek]; editWeek = 'regular';
+    markDirtyKey('schedule'); renderScheduleEditor();
+  };
 
   function renderCampaignEditor() {
     const d = drafts.campaigns; if (!d) return;
@@ -1029,7 +1080,7 @@
 
   function repFillShifts() {
     const date = $('repDate').value;
-    const day = data('schedule').days.find(d => d.day === dayOf(date));
+    const day = schedFor(weekKey(date)).days.find(d => d.day === dayOf(date));
     repShifts = day ? day.sessions : [];
     const sel = $('repShift'), prev = sel.value;
     sel.replaceChildren(...repShifts.map((s, i) => new Option(shiftName(s), String(i))), new Option(shiftName(null), 'other'));
@@ -1207,9 +1258,6 @@
 
   /* ---------- Weekly hours (supervisors) ---------- */
   let hrsRows = [];          // last table, for the CSV download
-  const mondayOf = d => { const m = new Date(d.getFullYear(), d.getMonth(), d.getDate()); m.setDate(m.getDate() - (m.getDay() + 6) % 7); return m; };
-  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-
   async function loadHours() {
     if (!supervisor || !db) return;
     const picked = parseYmd($('hrsWeek').value) || new Date();
@@ -1222,7 +1270,7 @@
     if (error) { $('hrsStatus').textContent = /schema cache|does not exist/i.test(error.message) ? 'Shift reports aren’t set up in the database yet (see README.md).' : 'Could not load reports: ' + error.message; return; }
     $('hrsStatus').textContent = '';
 
-    const sched = data('schedule');
+    const sched = schedFor(ymd(mon));
     const people = new Map();   // lower name -> totals
     const person = name => {
       const k = name.trim().toLowerCase();

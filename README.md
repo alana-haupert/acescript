@@ -70,7 +70,7 @@ Supervisors make them in **Supervisor tools** on the live site, and they're save
 Tables in the Supabase project set in `js/config.js`:
 
 - `campaign_library`: the call scripts, a single row with `id = 1`. Signed-in staff read it; supervisors write it.
-- `ace_content`: one row each for `schedule`, `campaigns`, `planned_giving`, `links` and `announcement` (JSON; `links` holds the Training page and is created the first time it is published; announcements are a list of posts, each with an optional end date and pin). Staff read; supervisors write.
+- `ace_content`: one row each for `schedule`, `campaigns`, `planned_giving`, `links` and `announcement` (JSON; `links` holds the Training page and is created the first time it is published; announcements are a list of posts, each with an optional end date and pin). Staff read; supervisors write. The schedule holds a regular weekly schedule plus optional plans for specific weeks (`weeks`, keyed by each week’s Monday).
 - `ace_staff`: one row per person, with their email, name and role (`caller`, `lead`, `supervisor`).
 - `ace_settings`: supervisor-only settings (the starting password).
 - `ace_shift_reports`: shift reports from leads (attendance and notes). Leads see and update their own; supervisors read them all in Supervisor tools → Shift reports and mark them read. Supervisor tools → Weekly hours totals each person’s hours for a week from these reports (late minutes are taken off; no-shows get 0) and downloads them as a CSV.
