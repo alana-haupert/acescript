@@ -194,3 +194,6 @@ header{flex-wrap:wrap;row-gap:10px}
 .sessions{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
 .fundGrid{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
 @media(max-width:760px){.quickLinks{grid-template-columns:1fr}.cardHead{flex-wrap:wrap}}
+.startPw{display:grid;grid-template-columns:minmax(0,360px) auto;justify-content:start;gap:12px;align-items:end}
+.startPw .control{margin-bottom:1px;padding:11px 16px}
+@media(max-width:900px){.startPw{grid-template-columns:1fr}}

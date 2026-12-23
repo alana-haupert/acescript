@@ -18,9 +18,11 @@ Everything on the site requires signing in.
 
 - Founding supervisors, always supervisors: alana.haupert@usu.edu and jonathan.young@usu.edu.
   Anyone in the older `supervisors` table also stays a supervisor.
-- **Adding someone:** Supervisor tools → People → Add person. The site shows a temporary password; send it to
-  them yourself. They choose their own password the first time they sign in.
-- **Forgotten password:** a supervisor clicks Reset password next to their name and sends the new temporary one.
+- **Starting password:** set once in Supervisor tools → People. Everyone added or reset signs in with it the first
+  time and must choose their own password straight away. Only supervisors can see it. If none is set, each person
+  gets a random temporary password instead.
+- **Adding someone:** Supervisor tools → People → Add person, then send them the site link and the starting password.
+- **Forgotten password:** a supervisor clicks Reset password next to their name; they sign in with the starting password again.
 - Access is enforced by Row Level Security in Supabase, not just by hiding things on the page.
 
 ## Files
@@ -69,6 +71,7 @@ Tables in the Supabase project set in `js/config.js`:
 - `campaign_library`: the call scripts, a single row with `id = 1`. Signed-in staff read it; supervisors write it.
 - `ace_content`: one row each for `schedule`, `campaigns` and `announcement` (JSON). Staff read; supervisors write.
 - `ace_staff`: one row per person, with their email, name and role (`caller`, `lead`, `supervisor`).
+- `ace_settings`: supervisor-only settings (the starting password).
 - `supervisors`: the original supervisor list, still honoured.
 
 The key in `js/config.js` is public by design. Never put a service-role or secret key in this repo.

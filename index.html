@@ -460,8 +460,17 @@
 
     <div class="tabPanel" id="tabPeople" role="tabpanel" hidden>
       <div class="card">
+        <h2>Starting password</h2>
+        <p class="hint">Everyone you add, or whose password you reset, signs in with this password the first time, and the site makes them choose their own straight away. Only supervisors can see it. Use at least 8 characters.</p>
+        <form class="startPw" id="startPwForm">
+          <div><label for="startPw">Starting password</label><input id="startPw" type="text" minlength="8" maxlength="72" autocomplete="off" spellcheck="false" placeholder="Not set yet"></div>
+          <button class="control primary" type="submit">Save starting password</button>
+        </form>
+        <p class="pubStatus" id="startPwStatus" role="status"></p>
+      </div>
+      <div class="card">
         <h2>Add a person</h2>
-        <p class="hint">Callers and leads can view the whole site. Supervisors can also edit everything and manage people. After you add someone, you'll get a temporary password to send them; they choose their own the first time they sign in.</p>
+        <p class="hint">Callers and leads can view the whole site. Supervisors can also edit everything and manage people. New people sign in with the starting password above and then choose their own.</p>
         <form class="peopleAdd" id="peopleAdd">
           <div><label for="paName">Name</label><input id="paName" maxlength="80" required placeholder="e.g., Jordan Smith"></div>
           <div><label for="paEmail">USU email</label><input id="paEmail" type="email" required placeholder="name@usu.edu"></div>

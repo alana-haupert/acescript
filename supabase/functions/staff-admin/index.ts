@@ -31,6 +31,13 @@ function tempPassword() {
   return Array.from(bytes, b => chars[b % chars.length]).join('');
 }
 
+// The shared starting password supervisors set in People. Falls back to a random one if none is set.
+async function startingPassword() {
+  const { data } = await admin.from('ace_settings').select('value').eq('key', 'starting_password').maybeSingle();
+  const shared = (data?.value || '').trim();
+  return shared.length >= 8 ? { password: shared, shared: true } : { password: tempPassword(), shared: false };
+}
+
 async function isSupervisor(userId: string, email: string) {
   if (FOUNDERS.includes(email)) return true;
   const { data: st } = await admin.from('ace_staff').select('role').eq('user_id', userId).maybeSingle();
@@ -74,7 +81,7 @@ Deno.serve(async req => {
       const role = String(body.role || '');
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return reply(400, { error: 'Enter a valid email address.' });
       if (!ROLES.includes(role)) return reply(400, { error: 'Choose caller, lead or supervisor.' });
-      const password = tempPassword();
+      const { password, shared } = await startingPassword();
       let userId: string;
       const { data: made, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
       if (made?.user) userId = made.user.id;
@@ -89,7 +96,7 @@ Deno.serve(async req => {
       const { error: rowErr } = await admin.from('ace_staff')
         .upsert({ user_id: userId, email, name, role, must_change_password: true }, { onConflict: 'user_id' });
       if (rowErr) return reply(400, { error: rowErr.message });
-      return reply(200, { ok: true, email, password });
+      return reply(200, { ok: true, email, password, shared });
     }
 
     if (action === 'reset' || action === 'remove') {
@@ -98,11 +105,11 @@ Deno.serve(async req => {
       if (!st) return reply(404, { error: 'That person is not on the staff list.' });
 
       if (action === 'reset') {
-        const password = tempPassword();
+        const { password, shared } = await startingPassword();
         const { error } = await admin.auth.admin.updateUserById(userId, { password });
         if (error) return reply(400, { error: error.message });
         await admin.from('ace_staff').update({ must_change_password: true }).eq('user_id', userId);
-        return reply(200, { ok: true, email: st.email, password });
+        return reply(200, { ok: true, email: st.email, password, shared });
       }
 
       if (FOUNDERS.includes(st.email.toLowerCase())) return reply(400, { error: 'Founding supervisors cannot be removed.' });

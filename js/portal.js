@@ -579,8 +579,14 @@
     throw Error(msg);
   }
 
-  function showTempPw(email, password, intro) {
+  function showTempPw(email, password, intro, shared) {
     const box = $('tempPw');
+    if (shared) {
+      const p = el('p'); p.append(el('strong', null, intro + ' '), document.createTextNode(email + ' can now sign in with the starting password. They’ll be asked to choose their own the first time they sign in.'));
+      box.replaceChildren(p, el('p', 'hint', 'Send them the site link and the starting password yourself, for example by Teams or email.'));
+      box.hidden = false;
+      return;
+    }
     const code = el('code', null, password);
     const copy = smallBtn('Copy password', '', async () => {
       try { await navigator.clipboard.writeText(password); copy.textContent = 'Copied'; } catch (e) { copy.textContent = 'Select and copy it'; }
@@ -592,8 +598,23 @@
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
+  async function loadStartPw() {
+    const { data: row, error } = await db.from('ace_settings').select('value').eq('key', 'starting_password').maybeSingle();
+    if (error) { $('startPwStatus').textContent = 'Could not load the starting password: ' + error.message; return; }
+    $('startPw').value = row?.value || '';
+    $('startPwStatus').textContent = row?.value ? '' : 'Not set yet. Until you set one, each new person gets their own random temporary password instead.';
+  }
+  $('startPwForm').onsubmit = async e => {
+    e.preventDefault();
+    const v = $('startPw').value.trim();
+    if (v.length < 8) { $('startPwStatus').textContent = 'Please use at least 8 characters.'; return; }
+    const { error } = await db.from('ace_settings').upsert({ key: 'starting_password', value: v, updated_at: new Date().toISOString() });
+    $('startPwStatus').textContent = error ? 'Could not save: ' + error.message : 'Saved. People you add or reset from now on will use this password.';
+  };
+
   async function loadPeople() {
     if (!supervisor || !db) return;
+    loadStartPw();
     const { data: rows, error } = await db.from('ace_staff').select('user_id,email,name,role,must_change_password').order('name');
     if (error) { peopleStatus(/schema cache|does not exist/i.test(error.message) ? 'The portal’s database setup hasn’t been run yet (see README.md).' : 'Could not load people: ' + error.message); return; }
     peopleStatus('');
@@ -615,8 +636,8 @@
       };
       const actions = el('span', 'peopleActions');
       actions.append(smallBtn('Reset password', '', async () => {
-        if (!confirm(`Give ${r.name || r.email} a new temporary password? Their current password will stop working.`)) return;
-        try { const res = await callAdmin({ action: 'reset', user_id: r.user_id }); showTempPw(res.email, res.password, 'Password reset.'); loadPeople(); }
+        if (!confirm(`Reset ${r.name || r.email}'s password to the starting password? Their current password will stop working, and they'll choose a new one when they sign in.`)) return;
+        try { const res = await callAdmin({ action: 'reset', user_id: r.user_id }); showTempPw(res.email, res.password, 'Password reset.', res.shared); loadPeople(); }
         catch (e) { peopleStatus(e.message); }
       }));
       if (!founder && r.user_id) actions.append(smallBtn('Remove', 'danger', async () => {
@@ -640,7 +661,7 @@
       const res = await callAdmin(body);
       $('peopleAdd').reset();
       peopleStatus('');
-      showTempPw(res.email, res.password, 'Added.');
+      showTempPw(res.email, res.password, 'Added.', res.shared);
       loadPeople();
     } catch (err) { peopleStatus(err.message); $('tempPw').hidden = true; }
   };
