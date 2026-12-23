@@ -337,3 +337,4 @@ header{flex-wrap:wrap;row-gap:10px}
 .weekBar p{margin:0;color:var(--ink)!important;font-weight:600}
 .weekBar .btnRow{margin-top:8px}
 @media(max-width:760px){.weekPick{grid-template-columns:1fr}.weekLabel{width:100%}}
+.repBy{margin:2px 0 0!important;font-size:15px;color:var(--ink)!important}

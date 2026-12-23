@@ -1214,7 +1214,8 @@
     if (!supervisor || !db) return;
     let q = db.from('ace_shift_reports').select('*').order('shift_date', { ascending: false }).order('updated_at', { ascending: false }).limit(100);
     if ($('repUnreadOnly').checked) q = q.is('reviewed_at', null);
-    const { data: rows, error } = await q;
+    const [{ data: rows, error }, { data: staffRows }] = await Promise.all([q, db.from('ace_staff').select('user_id,name,email,role')]);
+    const staffById = new Map((staffRows || []).map(p => [p.user_id, p]));
     if (error) { $('repListStatus').textContent = /schema cache|does not exist/i.test(error.message) ? 'Shift reports aren’t set up in the database yet (see README.md).' : 'Could not load reports: ' + error.message; return; }
     $('repListStatus').textContent = '';
     repCountUnread();
@@ -1225,7 +1226,13 @@
       const title = el('div');
       const h = el('h3', null, longDate(r.shift_date) + ' · ' + r.shift_label);
       if (!r.reviewed_at) h.append(document.createTextNode(' '), el('span', 'statusPill now', 'New'));
-      title.append(h, el('p', 'hint', 'From ' + (r.lead_name || 'a lead') + ' · sent ' + new Date(r.updated_at).toLocaleString() + ' · ' + tally(r.attendance)));
+      const who = staffById.get(r.lead_id);
+      const by = el('p', 'repBy');
+      by.append(el('span', null, 'Submitted by '), el('strong', null, who?.name || r.lead_name || 'Unknown'));
+      const email = who?.email || '';
+      if (email && email !== (who?.name || r.lead_name)) by.append(document.createTextNode(' (' + email + ')'));
+      if (who?.role) by.append(document.createTextNode(' · ' + (ROLE_NAMES[who.role] || who.role)));
+      title.append(h, by, el('p', 'hint', 'Sent ' + new Date(r.updated_at).toLocaleString() + (r.created_at && r.updated_at !== r.created_at ? ' (updated)' : '') + ' · ' + tally(r.attendance)));
       const btns = el('span', 'btnRow');
       btns.append(smallBtn(r.reviewed_at ? 'Mark unread' : 'Mark as read', r.reviewed_at ? '' : 'primary', async () => {
         const { error: e } = await db.from('ace_shift_reports').update(r.reviewed_at ? { reviewed_at: null, reviewed_by: null } : { reviewed_at: new Date().toISOString(), reviewed_by: me.id }).eq('id', r.id);
