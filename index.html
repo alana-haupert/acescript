@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223m">
+<link rel="stylesheet" href="css/style.css?v=20261223n">
 </head>
 <body>
 <header>
@@ -14,7 +14,7 @@
     <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>Caller Portal</small></span>
   </a>
   <div class="headRight" id="headRight" hidden>
-    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift report</a><a href="#contacts" id="navContacts" class="leadOnly" hidden>Contacts</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
+    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift report</a><a href="#notes" id="navNotes" class="leadOnly" hidden>Notes</a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
     <div class="who"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign out</button></div>
   </div>
 </header>
@@ -234,14 +234,14 @@
   </div>
 </section>
 
-<section id="contactsView" class="sitePage" hidden aria-labelledby="contactsTitle">
+<section id="notesView" class="sitePage" hidden aria-labelledby="notesTitle">
   <div class="adminHead">
     <div>
       <div class="eyebrow">For leads</div>
-      <h1 id="contactsTitle">Contacts</h1>
-      <p class="hint">The ACE roster and how to reach the team. Please keep this information private.</p>
+      <h1 id="notesTitle">Notes</h1>
+      <p class="hint">Send a note to the ACE manager.</p>
     </div>
-    <a class="control supOnly editLink" href="#supervisor/contacts" hidden>✎ Edit roster</a>
+    <a class="control supOnly editLink" href="#supervisor/notes" hidden>Read notes from leads →</a>
   </div>
   <div class="card">
     <h2><label for="noteText">Leave a note for the ACE manager</label></h2>
@@ -250,10 +250,6 @@
     <div class="btnRow"><button class="control primary" id="noteSend" type="button">Send note</button></div>
     <p class="pubStatus" id="noteStatus" role="status"></p>
     <div id="noteMine"></div>
-  </div>
-  <div class="card">
-    <div class="cardHead"><h2>Roster</h2><div class="rosterFind"><label for="rosterFind" class="visuallyHidden">Find a person</label><input id="rosterFind" type="search" placeholder="Find a person"></div></div>
-    <div id="rosterList"></div>
   </div>
 </section>
 
@@ -277,7 +273,7 @@
       <a class="secBtn" href="#supervisor/training" data-sec="training"><strong>Training</strong><span>Training sites and courses</span></a>
       <a class="secBtn" href="#supervisor/reports" data-sec="reports"><strong>Shift reports <span class="repBadge" id="repBadge" hidden></span></strong><span>Attendance and notes from leads</span></a>
       <a class="secBtn" href="#supervisor/hours" data-sec="hours"><strong>Weekly hours</strong><span>Hours worked, from shift reports</span></a>
-      <a class="secBtn" href="#supervisor/contacts" data-sec="contacts"><strong>Contacts &amp; notes <span class="repBadge" id="noteBadge" hidden></span></strong><span>Roster, and notes from leads</span></a>
+      <a class="secBtn" href="#supervisor/notes" data-sec="notes"><strong>Notes from leads <span class="repBadge" id="noteBadge" hidden></span></strong><span>Notes leads send you</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
@@ -500,25 +496,12 @@
       </div>
     </div>
 
-    <div class="secPanel" id="tabContacts" hidden>
+    <div class="secPanel" id="tabNotes" hidden>
       <div class="card">
         <h2>Notes from leads</h2>
-        <p class="hint">Notes leads send from the Contacts page, newest first.</p>
+        <p class="hint">Notes leads send from the Notes page, newest first.</p>
         <p class="pubStatus" id="noteListStatus" role="status"></p>
         <div id="noteList"></div>
-      </div>
-      <div class="card">
-        <h2>Roster</h2>
-        <p class="hint">Shown on the leads' Contacts page. Only leads and supervisors can see it. Put each phone number on its own line, e.g. <em>Cell: (435) 555-0100</em>.</p>
-      </div>
-      <div id="rosterEdit"></div>
-      <div class="card publishCard">
-        <div class="btnRow">
-          <button class="control" id="addGroup" type="button">+ Add group</button>
-          <button class="control primary" data-publish="contacts" type="button">Publish roster</button>
-          <button class="control" data-discard="contacts" type="button">Discard changes</button>
-        </div>
-        <p class="pubStatus" data-status="contacts" role="status"></p>
       </div>
     </div>
 
@@ -556,10 +539,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223m"></script>
-<script src="js/script-default.js?v=20261223m"></script>
-<script src="js/app.js?v=20261223m"></script>
-<script src="js/planned-giving-default.js?v=20261223m"></script>
-<script src="js/portal.js?v=20261223m"></script>
+<script src="js/config.js?v=20261223n"></script>
+<script src="js/script-default.js?v=20261223n"></script>
+<script src="js/app.js?v=20261223n"></script>
+<script src="js/planned-giving-default.js?v=20261223n"></script>
+<script src="js/portal.js?v=20261223n"></script>
 </body>
 </html>

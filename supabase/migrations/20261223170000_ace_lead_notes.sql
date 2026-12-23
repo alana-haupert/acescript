@@ -1,11 +1,4 @@
--- Contacts page for leads: the roster (stored as ace_content key 'contacts') and notes from leads to supervisors.
--- The roster holds personal phone numbers and emails, so only leads and supervisors can read it,
--- and it is never stored in this (public) repository: supervisors enter it on the site.
-
-/* ---------- Roster: leads and supervisors only ---------- */
-drop policy if exists "Staff read content" on public.ace_content;
-create policy "Staff read content" on public.ace_content for select to authenticated
-  using (public.ace_is_staff() and (key <> 'contacts' or public.ace_role() in ('lead', 'supervisor')));
+-- Notes from leads to supervisors, sent from the leads' Notes page.
 
 /* ---------- Notes from leads ---------- */
 create table if not exists public.ace_lead_notes (

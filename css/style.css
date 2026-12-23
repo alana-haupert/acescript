@@ -348,17 +348,7 @@ header{flex-wrap:wrap;row-gap:10px}
 .repWeek>.repCard{margin-left:18px}
 @media(max-width:760px){.repWeek>.repCard{margin-left:0}}
 
-/* Contacts and notes */
-.visuallyHidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.rosterFind input{border:1px solid #cbd7df;border-radius:8px;padding:8px 10px;font:inherit;width:220px}
-.rosterGroup{margin:18px 0 6px;font-size:15px;color:var(--blue);text-transform:uppercase;letter-spacing:.5px}
-.rosterGroup:first-child{margin-top:4px}
-.rosterTable{width:100%;border-collapse:collapse;font-size:15px}
-.rosterTable th,.rosterTable td{text-align:left;padding:8px 10px;border-bottom:1px solid #e3eaef;vertical-align:top}
-.rosterTable thead th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);border-bottom:2px solid #dce4e9}
-.rosterTable tbody th{font-weight:400;width:32%}
-.rosterTable a{color:#00709c;overflow-wrap:anywhere}
-.rosterTitle{display:block;font-size:13px;color:var(--muted)}
+/* Notes from leads */
 .noteMine{margin-top:16px;border-top:1px solid #e3eaef;padding-top:4px}
 .noteMineRow{padding:8px 0;border-bottom:1px solid #edf1f4}
 .noteMineRow p{margin:0 0 2px;white-space:pre-line}
@@ -369,11 +359,5 @@ header{flex-wrap:wrap;row-gap:10px}
 .noteItem .cardHead .btnRow{margin:0;flex-wrap:nowrap}
 .noteItem p.prose{margin:4px 0;white-space:pre-line;color:var(--ink)}
 .noteItem .hint{font-size:13px;margin:0}
-.rosterEditRow{display:grid;grid-template-columns:1fr 1fr 1.2fr 1fr auto;gap:10px;align-items:start;border:1px solid #e3eaef;border-radius:10px;padding:2px 12px 12px;margin:8px 0}
-.rosterEditRow>*{min-width:0}
-.rosterEditRow .control{margin-top:36px}
-.admin .rosterEditRow textarea{min-height:0}
 .card>.cardHead>div:first-child label{margin-top:0}
-@media(max-width:900px){.secNav{grid-template-columns:1fr 1fr}.rosterEditRow{grid-template-columns:1fr 1fr}}
-@media(max-width:760px){.rosterTable thead{display:none}.rosterTable tr{display:block;border-bottom:1px solid #e3eaef;padding:6px 0}.rosterTable th,.rosterTable td{display:block;border:0;padding:2px 0;width:auto!important}.rosterFind input{width:100%}}
-.rosterTable{table-layout:fixed}.rosterTable thead th:nth-child(1){width:32%}.rosterTable thead th:nth-child(2){width:40%}
+@media(max-width:900px){.secNav{grid-template-columns:1fr 1fr}}
