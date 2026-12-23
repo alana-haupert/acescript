@@ -51,10 +51,10 @@
     </div>
     <a class="control primary big" href="#call">Start calling →</a>
   </div>
-  <div class="card announce" id="homeAnnounce" hidden>
-    <div class="eyebrow">Announcement</div>
-    <p id="homeAnnounceText"></p>
-  </div>
+  <section class="card announce" id="homeAnnounce" hidden aria-labelledby="annTitle">
+    <div class="cardHead"><h2 id="annTitle">Announcements</h2><a class="linkBtn supOnly" href="#supervisor/announcement" hidden>✎ Post an announcement</a></div>
+    <div id="homeAnnounceList"></div>
+  </section>
   <div class="homeGrid">
     <div class="card">
       <div class="cardHead"><h2>Today's shifts</h2><a class="linkBtn" href="#schedule">Full schedule →</a></div>
@@ -192,7 +192,7 @@
       <a class="secBtn" href="#supervisor/schedule" data-sec="schedule"><strong>Schedule</strong><span>Shifts, times, leads and callers</span></a>
       <a class="secBtn" href="#supervisor/campaigns" data-sec="campaigns"><strong>Campaign information</strong><span>Dates, goals, funds and talking points</span></a>
       <a class="secBtn" href="#supervisor/planned" data-sec="planned"><strong>Planned giving</strong><span>Basics, gift types and caller cues</span></a>
-      <a class="secBtn" href="#supervisor/announcement" data-sec="announcement"><strong>Announcement</strong><span>Message on the home page</span></a>
+      <a class="secBtn" href="#supervisor/announcement" data-sec="announcement"><strong>Announcements</strong><span>Post messages to the home page</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
@@ -326,11 +326,25 @@
 
     <div class="secPanel" id="tabHome" hidden>
       <div class="card">
-        <h2>Home page announcement</h2>
-        <p class="hint">A short message at the top of everyone's home page. Leave it blank to hide it.</p>
-        <label for="announceIn">Announcement</label><textarea id="announceIn" rows="4" maxlength="600"></textarea>
+        <h2>Post an announcement</h2>
+        <p class="hint">Shows at the top of everyone's home page as soon as you post it.</p>
+        <form id="annForm">
+          <label for="annTitleIn">Title</label><input id="annTitleIn" maxlength="120" required placeholder="e.g., Training on Monday">
+          <label for="annText">Message</label><textarea id="annText" rows="4" maxlength="1500" required></textarea>
+          <div class="annOpts">
+            <div><label for="annUntil">Remove from home page after (optional)</label><input id="annUntil" type="date"></div>
+            <label class="check"><input id="annPin" type="checkbox"> Pin to the top</label>
+          </div>
+          <div class="btnRow"><button class="control primary" type="submit">Post announcement</button></div>
+        </form>
+        <p class="pubStatus" id="annStatus" role="status"></p>
+      </div>
+      <div class="card">
+        <h2>All announcements</h2>
+        <p class="hint">Edit or delete posted announcements, then click <strong>Save changes</strong>. Past ones stay here until you delete them.</p>
+        <div id="annList"></div>
         <div class="btnRow">
-          <button class="control primary" data-publish="announcement" type="button">Publish announcement</button>
+          <button class="control primary" data-publish="announcement" type="button">Save changes</button>
           <button class="control" data-discard="announcement" type="button">Discard changes</button>
         </div>
         <p class="pubStatus" data-status="announcement" role="status"></p>

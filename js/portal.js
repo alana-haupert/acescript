@@ -161,7 +161,12 @@
         responses: arr('responses', r => ({ title: r.title || '', text: r.text || '' }))
       };
     }
-    return { text: typeof d.text === 'string' ? d.text : '' };
+    // Announcements: a list of posts. (Older data held a single "text" message.)
+    let items = (Array.isArray(d.items) ? d.items : []).filter(isObj).map(a => ({
+      id: a.id || newId(), title: a.title || '', text: a.text || '', posted: a.posted || '', until: a.until || '', pinned: !!a.pinned
+    }));
+    if (!items.length && typeof d.text === 'string' && d.text.trim()) items = [{ id: newId(), title: 'Announcement', text: d.text.trim(), posted: '', until: '', pinned: false }];
+    return { items };
   }
   const data = key => store[key]?.data || normalize(key, null);
 
@@ -508,9 +513,20 @@
     $('homeTitle').textContent = hello + (first ? ', ' + first : '') + '!';
     $('homeDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
-    const text = data('announcement').text.trim();
-    $('homeAnnounce').hidden = !text;
-    $('homeAnnounceText').textContent = text;
+    const todayKey = ymd(new Date());
+    const live = data('announcement').items
+      .filter(a => (a.title || a.text) && (!a.until || a.until >= todayKey))
+      .sort((a, b) => (b.pinned - a.pinned) || (b.posted || '').localeCompare(a.posted || ''));
+    $('homeAnnounce').hidden = !live.length;
+    $('homeAnnounceList').replaceChildren(...live.map(a => {
+      const post = el('article', 'annPost' + (a.pinned ? ' pinned' : ''));
+      const head = el('div', 'annHead');
+      head.append(el('h3', null, a.title || 'Announcement'));
+      if (a.pinned) head.append(el('span', 'statusPill now', 'Pinned'));
+      if (a.posted) head.append(el('span', 'annDate', fmtDate(a.posted.slice(0, 10))));
+      post.append(head, el('p', 'prose', a.text));
+      return post;
+    }));
 
     const sched = data('schedule');
     const today = sched.days.find(d => d.day === todayName());
@@ -679,10 +695,50 @@
   }
 
   function renderAnnouncementEditor() {
-    if (!drafts.announcement) return;
-    $('announceIn').value = drafts.announcement.text;
+    const d = drafts.announcement; if (!d) return;
+    const dirtyNow = () => markDirtyKey('announcement');
+    const t = ymd(new Date());
+    const sorted = d.items.slice().sort((a, b) => (b.posted || '').localeCompare(a.posted || ''));
+    if (!sorted.length) { $('annList').replaceChildren(el('p', 'emptyNote', 'No announcements yet.')); return; }
+    $('annList').replaceChildren(...sorted.map(a => {
+      const box = el('div', 'annEdit' + (a.until && a.until < t ? ' past' : ''));
+      const head = el('div', 'cardHead');
+      const info = a.until && a.until < t ? 'No longer on the home page' : 'On the home page';
+      head.append(el('span', 'annMeta', (a.posted ? 'Posted ' + fmtDate(a.posted.slice(0, 10)) + ' · ' : '') + info),
+        smallBtn('Delete', 'danger', () => {
+          if (!confirm('Delete “' + (a.title || 'this announcement') + '”? Click Save changes afterwards.')) return;
+          d.items.splice(d.items.indexOf(a), 1); dirtyNow(); renderAnnouncementEditor();
+        }));
+      const pin = el('label', 'check'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = a.pinned;
+      cb.onchange = () => { a.pinned = cb.checked; dirtyNow(); };
+      pin.append(cb, document.createTextNode(' Pin to the top'));
+      const opts = el('div', 'annOpts');
+      opts.append(field('Remove from home page after (optional)', 'date', a.until, v => { a.until = v; dirtyNow(); }), pin);
+      box.append(head,
+        field('Title', 'text', a.title, v => { a.title = v; dirtyNow(); }),
+        field('Message', 'textarea', a.text, v => { a.text = v; dirtyNow(); }, { rows: 3 }),
+        opts);
+      return box;
+    }));
   }
-  $('announceIn').oninput = () => { drafts.announcement.text = $('announceIn').value; markDirtyKey('announcement'); };
+
+  $('annForm').onsubmit = async e => {
+    e.preventDefault();
+    if (dirtyKeys.has('announcement') && !confirm('You have unsaved edits to other announcements. Posting will save those too. Continue?')) return;
+    drafts.announcement.items.unshift({
+      id: newId(), title: $('annTitleIn').value.trim(), text: $('annText').value.trim(),
+      posted: new Date().toISOString(), until: $('annUntil').value, pinned: $('annPin').checked
+    });
+    await publish('announcement');
+    if (!dirtyKeys.has('announcement')) {
+      $('annForm').reset();
+      $('annStatus').textContent = 'Posted. It’s on the home page now.';
+      renderAnnouncementEditor();
+    } else {
+      drafts.announcement.items.shift();
+      $('annStatus').textContent = 'Not posted. See the message under All announcements.';
+    }
+  };
 
   function renderEditors() {
     if (!supervisor) return;
