@@ -12,7 +12,7 @@
   const FOUNDERS = ['alana.haupert@usu.edu', 'jonathan.young@usu.edu'];
   const ROLE_NAMES = { caller: 'Caller', lead: 'Lead', supervisor: 'Supervisor' };
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links'];
+  const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links', 'contacts'];
   const LINKS_DEFAULT = [
     { id: 'absorb', group: 'Training sites', title: 'Learn Blue (USU Absorb)', url: 'https://usu.myabsorb.com/#/dashboard', desc: 'USU’s training system: your assigned courses and progress.' },
     { id: 'callermax', group: 'Training sites', title: 'CallerMax Learning', url: 'https://learning.callermax.com/', desc: 'Online training courses for callers.' }
@@ -173,6 +173,10 @@
         responses: arr('responses', r => ({ title: r.title || '', text: r.text || '' }))
       };
     }
+    if (key === 'contacts') {
+      return { groups: (Array.isArray(d.groups) ? d.groups : []).filter(isObj).map(g => ({ id: g.id || newId(), name: g.name || '',
+        people: (Array.isArray(g.people) ? g.people : []).filter(isObj).map(p => ({ name: p.name || '', title: p.title || '', email: p.email || '', phone: p.phone || '' })) })) };
+    }
     if (key === 'links') {
       const src = Array.isArray(d.links) ? d.links : LINKS_DEFAULT;
       const steps = Array.isArray(d.steps) ? d.steps : STEPS_DEFAULT;
@@ -226,6 +230,10 @@
       const bad = u => u && !/^https:\/\/\S+$/.test(u);
       if (c.links.some(l => bad(l.url)) || c.funds.some(f => bad(f.url))) out.push(`${c.name || 'Campaign ' + (i + 1)}: links must start with https://.`);
       if (c.links.some(l => l.name.trim() && !l.url)) out.push(`${c.name || 'Campaign ' + (i + 1)}: a link has a name but no web address.`);
+    });
+    if (key === 'contacts') d.groups.forEach((g, i) => {
+      if (!g.name.trim()) out.push(`Group ${i + 1} needs a name.`);
+      g.people.forEach((p, j) => { if (!p.name.trim()) out.push(`${g.name || 'Group ' + (i + 1)}: person ${j + 1} needs a name.`); });
     });
     if (key === 'links') d.steps.forEach((s, i) => {
       if (!s.title.trim()) out.push(`Step ${i + 1} needs a title.`);
@@ -939,6 +947,7 @@
     renderPlannedEditor();
     renderAnnouncementEditor();
     renderLinksEditor();
+    renderContactsEditor();
   }
 
   function renderAll() {
@@ -948,6 +957,7 @@
     renderCampaigns();
     renderPlanned();
     renderLinks();
+    renderContacts();
     if (!$('reportView').hidden) renderReportPage();
     // Don't redraw an editor someone is typing in.
     if (supervisor) {
@@ -956,6 +966,7 @@
       if (!dirtyKeys.has('announcement')) renderAnnouncementEditor();
       if (!dirtyKeys.has('planned_giving')) renderPlannedEditor();
       if (!dirtyKeys.has('links')) renderLinksEditor();
+      if (!dirtyKeys.has('contacts')) renderContactsEditor();
     }
   }
 
@@ -1195,14 +1206,20 @@
   }
 
   // Supervisors: unread count, and the list.
+  let unreadNotes = 0;
   function showUnread(n) {
     unread = n;
     $('repBadge').hidden = !n; $('repBadge').textContent = n;
-    if (me?.role === 'supervisor') {
-      $('homeReportText').textContent = n ? 'You have ' + n + ' unread shift report' + (n === 1 ? '' : 's') + ' from leads.' : 'No unread shift reports. Leading a shift yourself? You can send one too.';
-      $('homeReportLink').textContent = n ? 'Read shift reports →' : 'Send a shift report →';
-      $('homeReportLink').href = n ? '#supervisor/reports' : '#report';
-    }
+    homeSupNote();
+  }
+  function homeSupNote() {
+    if (me?.role !== 'supervisor') return;
+    const n = unread, m = unreadNotes, parts = [];
+    if (n) parts.push(n + ' unread shift report' + (n === 1 ? '' : 's'));
+    if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's'));
+    $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(' and ') + ' from leads.' : 'No unread shift reports or notes from leads. Leading a shift yourself? You can send a report too.';
+    $('homeReportLink').textContent = n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
+    $('homeReportLink').href = n ? '#supervisor/reports' : m ? '#supervisor/contacts' : '#report';
   }
   async function repCountUnread() {
     if (!supervisor || !db) return;
@@ -1379,12 +1396,143 @@
     document.body.append(a); a.click(); a.remove();
   };
 
+  /* ---------- Contacts page (leads) ---------- */
+  const telHref = t => { const d = t.replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 10 ? 'tel:' + d : ''; };
+  function renderContacts() {
+    if (!isLead()) return;
+    const find = $('rosterFind').value.trim().toLowerCase();
+    const groups = data('contacts').groups;
+    const out = [];
+    groups.forEach(g => {
+      const people = g.people.filter(p => p.name && (!find || (p.name + ' ' + p.title).toLowerCase().includes(find)));
+      if (!people.length) return;
+      out.push(el('h3', 'rosterGroup', g.name));
+      const table = el('table', 'rosterTable');
+      const hr = el('tr'); ['Name', 'Email', 'Phone'].forEach(t => { const th = el('th', null, t); th.scope = 'col'; hr.append(th); });
+      const thead = el('thead'); thead.append(hr);
+      const tbody = el('tbody');
+      people.forEach(p => {
+        const tr = el('tr');
+        const name = el('th'); name.scope = 'row'; name.append(el('strong', null, p.name));
+        if (p.title) name.append(el('span', 'rosterTitle', p.title));
+        const email = el('td');
+        if (p.email) { const a = el('a', null, p.email); a.href = 'mailto:' + p.email.trim(); email.append(a); }
+        const phone = el('td');
+        lines(p.phone).forEach(line => {
+          const h = telHref(line), div = el('div');
+          if (h) { const a = el('a', null, line); a.href = h; div.append(a); } else div.textContent = line;
+          phone.append(div);
+        });
+        tr.append(name, email, phone); tbody.append(tr);
+      });
+      table.append(thead, tbody); out.push(table);
+    });
+    if (!out.length) out.push(el('p', 'emptyNote', find ? 'Nobody matches “' + $('rosterFind').value.trim() + '”.' : 'The roster hasn’t been added yet.'));
+    $('rosterList').replaceChildren(...out);
+  }
+  $('rosterFind').oninput = renderContacts;
+
+  $('noteSend').onclick = async () => {
+    const body = $('noteText').value.trim();
+    if (!body) { $('noteStatus').textContent = 'Write your note first.'; return; }
+    $('noteSend').disabled = true; $('noteStatus').textContent = 'Sending…';
+    const { error } = await db.from('ace_lead_notes').insert({ from_id: me.id, body });
+    $('noteSend').disabled = false;
+    if (error) { $('noteStatus').textContent = /schema cache|does not exist/i.test(error.message) ? 'Notes aren’t set up in the database yet (see README.md).' : 'Could not send: ' + error.message; return; }
+    $('noteText').value = '';
+    $('noteStatus').textContent = 'Sent. The ACE manager will see it in Supervisor tools.';
+    loadMyNotes();
+  };
+  async function loadMyNotes() {
+    const { data: rows, error } = await db.from('ace_lead_notes').select('body,created_at,read_at').eq('from_id', me.id).order('created_at', { ascending: false }).limit(5);
+    if (error || !rows?.length) { $('noteMine').replaceChildren(); return; }
+    const box = el('div', 'noteMine'); box.append(el('strong', 'sub', 'Your recent notes'));
+    rows.forEach(r => {
+      const line = el('div', 'noteMineRow');
+      line.append(el('p', 'prose', r.body), el('span', 'hint', new Date(r.created_at).toLocaleString() + ' · ' + (r.read_at ? 'Read' : 'Not read yet')));
+      box.append(line);
+    });
+    $('noteMine').replaceChildren(box);
+  }
+
+  // Supervisors: notes inbox.
+  async function noteCountUnread() {
+    if (!supervisor || !db) return;
+    const { count, error } = await db.from('ace_lead_notes').select('id', { count: 'exact', head: true }).is('read_at', null);
+    if (error) return;
+    unreadNotes = count || 0;
+    $('noteBadge').hidden = !unreadNotes; $('noteBadge').textContent = unreadNotes;
+    homeSupNote();
+  }
+  async function loadNotes() {
+    if (!supervisor || !db) return;
+    const [{ data: rows, error }, { data: staffRows }] = await Promise.all([
+      db.from('ace_lead_notes').select('*').order('created_at', { ascending: false }).limit(100),
+      db.from('ace_staff').select('user_id,name,email,role')]);
+    if (error) { $('noteListStatus').textContent = /schema cache|does not exist/i.test(error.message) ? 'Notes aren’t set up in the database yet (see README.md).' : 'Could not load notes: ' + error.message; return; }
+    $('noteListStatus').textContent = '';
+    noteCountUnread();
+    const staffById = new Map((staffRows || []).map(p => [p.user_id, p]));
+    if (!rows.length) { $('noteList').replaceChildren(el('p', 'emptyNote', 'No notes yet.')); return; }
+    $('noteList').replaceChildren(...rows.map(r => {
+      const who = staffById.get(r.from_id);
+      const box = el('div', 'noteItem' + (r.read_at ? '' : ' unread'));
+      const head = el('div', 'cardHead');
+      const by = el('p', 'repBy');
+      by.append(el('span', null, 'From '), el('strong', null, who?.name || r.from_name || 'Unknown'));
+      if (who?.email) by.append(document.createTextNode(' (' + who.email + ')'));
+      if (!r.read_at) by.append(document.createTextNode(' '), el('span', 'statusPill now', 'New'));
+      const btns = el('span', 'btnRow');
+      btns.append(smallBtn(r.read_at ? 'Mark unread' : 'Mark as read', r.read_at ? '' : 'primary', async () => {
+        const { error: e } = await db.from('ace_lead_notes').update({ read_at: r.read_at ? null : new Date().toISOString() }).eq('id', r.id);
+        if (e) $('noteListStatus').textContent = 'Could not update: ' + e.message; else loadNotes();
+      }), smallBtn('Delete', 'danger', async () => {
+        if (!confirm('Delete this note? This can’t be undone.')) return;
+        const { error: e } = await db.from('ace_lead_notes').delete().eq('id', r.id);
+        if (e) $('noteListStatus').textContent = 'Could not delete: ' + e.message; else loadNotes();
+      }));
+      head.append(by, btns);
+      box.append(head, el('p', 'prose', r.body), el('span', 'hint', new Date(r.created_at).toLocaleString()));
+      return box;
+    }));
+  }
+
+  function renderContactsEditor() {
+    const d = drafts.contacts; if (!d) return;
+    const dirtyNow = () => markDirtyKey('contacts');
+    const redraw = () => { dirtyNow(); renderContactsEditor(); };
+    $('rosterEdit').replaceChildren(...d.groups.map((g, i) => {
+      const c = el('div', 'card');
+      const head = el('div', 'cardHead');
+      const move = el('span', 'btnRow');
+      if (i > 0) move.append(smallBtn('↑', '', () => { d.groups.splice(i - 1, 0, d.groups.splice(i, 1)[0]); redraw(); }, 'Move ' + (g.name || 'group') + ' up'));
+      if (i < d.groups.length - 1) move.append(smallBtn('↓', '', () => { d.groups.splice(i + 1, 0, d.groups.splice(i, 1)[0]); redraw(); }, 'Move ' + (g.name || 'group') + ' down'));
+      move.append(smallBtn('Remove group', 'danger', () => { if (confirm('Remove ' + (g.name || 'this group') + ' and everyone in it?')) { d.groups.splice(i, 1); redraw(); } }));
+      head.append(field('Group name', 'text', g.name, v => { g.name = v; dirtyNow(); }, { placeholder: 'e.g., Leadership team' }), move);
+      c.append(head);
+      g.people.forEach((p, j) => {
+        const row = el('div', 'rosterEditRow');
+        row.append(
+          field('Name', 'text', p.name, v => { p.name = v; dirtyNow(); }),
+          field('Title (optional)', 'text', p.title, v => { p.title = v; dirtyNow(); }, { placeholder: 'e.g., ACE Manager' }),
+          field('Email', 'email', p.email, v => { p.email = v.trim(); dirtyNow(); }),
+          field('Phone (one per line)', 'textarea', p.phone, v => { p.phone = v; dirtyNow(); }, { rows: 2 }),
+          smallBtn('✕', 'danger', () => { g.people.splice(j, 1); redraw(); }, 'Remove ' + (p.name || 'person')));
+        c.append(row);
+      });
+      c.append(smallBtn('+ Add person', '', () => { g.people.push({ name: '', title: '', email: '', phone: '' }); redraw(); }));
+      return c;
+    }));
+  }
+  $('addGroup').onclick = () => { drafts.contacts.groups.push({ id: newId(), name: '', people: [] }); markDirtyKey('contacts'); renderContactsEditor(); };
+
   /* ---------- Routing hook & startup ---------- */
   window.onRoute = key => {
-    if (key === 'home') { renderHome(); repCountUnread(); }
+    if (key === 'home') { renderHome(); repCountUnread(); noteCountUnread(); }
     if (key === 'report') renderReportPage();
+    if (key === 'contacts' && isLead()) { renderContacts(); loadMyNotes(); }
     if (key === 'training') renderLinks();
-    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); }
+    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); }
   };
 
   async function start() {
@@ -1392,7 +1540,7 @@
     if (!db) { authMsg('Shared backend not configured. See README.md.'); return; }
     const { data: { session } } = await db.auth.getSession();
     if (session) await afterSignIn();
-    setInterval(() => { if (me) { loadContent(); repCountUnread(); } }, CFG.REFRESH_MS || 30000);
+    setInterval(() => { if (me) { loadContent(); repCountUnread(); noteCountUnread(); } }, CFG.REFRESH_MS || 30000);
   }
   start();
 })();
