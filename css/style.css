@@ -505,3 +505,4 @@ header{flex-wrap:wrap;row-gap:10px}
 .repAsk.missing{outline:2px solid #a3362b;outline-offset:1px}
 .repContact{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px}
 .repContact.yes{background:#e6f5fc;color:#00709c}.repContact.no{background:#fbe4e1;color:#8c2a20}
+.annFrom{margin:8px 0 0;font-size:14px;font-weight:700;color:#00709c}

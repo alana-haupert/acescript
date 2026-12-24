@@ -192,7 +192,7 @@
     }
     // Announcements: a list of posts. (Older data held a single "text" message.)
     let items = (Array.isArray(d.items) ? d.items : []).filter(isObj).map(a => ({
-      id: a.id || newId(), title: a.title || '', text: a.text || '', posted: a.posted || '', until: a.until || '', pinned: !!a.pinned
+      id: a.id || newId(), title: a.title || '', text: a.text || '', from: a.from || '', posted: a.posted || '', until: a.until || '', pinned: !!a.pinned
     }));
     if (!items.length && typeof d.text === 'string' && d.text.trim()) items = [{ id: newId(), title: 'Announcement', text: d.text.trim(), posted: '', until: '', pinned: false }];
     return { items };
@@ -881,6 +881,7 @@
       if (a.pinned) head.append(el('span', 'statusPill now', 'Pinned'));
       if (a.posted) head.append(el('span', 'annDate', fmtDate(a.posted.slice(0, 10))));
       post.append(head, richNode(a.text, 'prose'));
+      if (a.from.trim()) post.append(el('p', 'annFrom', 'From ' + a.from.trim()));
       return post;
     }));
 
@@ -1317,6 +1318,7 @@
       box.append(head,
         field('Title', 'text', a.title, v => { a.title = v; dirtyNow(); }),
         richField('Message', a.text, v => { a.text = v; dirtyNow(); }, { rows: 3 }),
+        field('From (shown under the message)', 'text', a.from, v => { a.from = v; dirtyNow(); }, { placeholder: 'e.g., Alana' }),
         opts);
       return box;
     }));
@@ -1365,14 +1367,15 @@
   $('addLink').onclick = () => { drafts.links.links.push({ id: newId(), group: '', title: '', url: '', desc: '' }); markDirtyKey('links'); renderLinksEditor(); };
 
   let annNewText = '';
-  const mountAnnText = () => { annNewText = ''; $('annTextWrap').replaceChildren(richField('Message', '', v => { annNewText = v; }, { rows: 4 })); };
+  const myFirstName = () => (me?.name || '').trim().split(' ')[0];
+  const mountAnnText = () => { annNewText = ''; if ($('annFromIn')) $('annFromIn').value = myFirstName(); $('annTextWrap').replaceChildren(richField('Message', '', v => { annNewText = v; }, { rows: 4 })); };
   mountAnnText();
   $('annForm').onsubmit = async e => {
     e.preventDefault();
     if (!annNewText) { $('annStatus').textContent = 'Write a message first.'; $('annTextWrap').querySelector('.rtArea').focus(); return; }
     if (dirtyKeys.has('announcement') && !confirm('You have unsaved edits to other announcements. Posting will save those too. Continue?')) return;
     drafts.announcement.items.unshift({
-      id: newId(), title: $('annTitleIn').value.trim(), text: annNewText,
+      id: newId(), title: $('annTitleIn').value.trim(), text: annNewText, from: $('annFromIn').value.trim(),
       posted: new Date().toISOString(), until: $('annUntil').value, pinned: $('annPin').checked
     });
     await publish('announcement');
@@ -1389,6 +1392,7 @@
 
   function renderEditors() {
     if (!supervisor) return;
+    if (!$('annFromIn').value) $('annFromIn').value = myFirstName();
     renderScheduleEditor();
     renderCampaignEditor();
     renderPlannedEditor();
