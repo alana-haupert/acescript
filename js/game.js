@@ -397,16 +397,30 @@
   } };
 
   /* ---------- Levels ---------- */
-  const MAX_LEVEL = 5;
+  const MAX_LEVEL = 9;
   const LEVELS = {
     1: { goal: 1000, goalLabel: 'Thistle', start: 5, max: 9, ramp: 1600, gap: 80, gapRand: 70, birds: 0.18, birdsAfter: 500, intro: 'Your shift starts at the ACE call center!', tip: 'Run across campus to find Thistle!' },
     2: { goal: 1200, goalLabel: 'Alumni Center', start: 6.5, max: 11, ramp: 1300, gap: 66, gapRand: 55, birds: 0.28, birdsAfter: 0, intro: 'Level 2: Find Jonathan Young!', tip: 'Run to the Alumni Center to find Jonathan Young!' },
     3: { goal: 1400, goalLabel: 'I.T. guys', start: 7, max: 12, ramp: 1200, gap: 68, gapRand: 55, birds: 0.3, birdsAfter: 0, intro: 'Level 3: Find the I.T. guys!', tip: 'Find the I.T. guys, Alejandro and Tyler!' },
     // Level 4: you, Alejandro and Tyler run back together and jump together, so the group is harder to get over things
     4: { goal: 1300, goalLabel: 'Alumni Center', start: 6.5, max: 11, ramp: 1300, gap: 82, gapRand: 55, birds: 0.22, birdsAfter: 0, highBirds: true, group: true, intro: 'Level 4: Back to the Alumni Center!', tip: 'Take Alejandro and Tyler back to Jonathan. All three of you jump together!' },
-    5: { goal: 1400, goalLabel: 'Call center', start: 7, max: 11.5, ramp: 1200, gap: 70, gapRand: 55, birds: 0.28, birdsAfter: 0, bgGag: true, intro: 'Level 5: Find Alana at the call center!', tip: 'Head back to the ACE call center to find Alana!' }
+    5: { goal: 1400, goalLabel: 'Call center', start: 7, max: 11.5, ramp: 1200, gap: 70, gapRand: 55, birds: 0.28, birdsAfter: 0, bgGag: true, intro: 'Level 5: Find Alana at the call center!', tip: 'Head back to the ACE call center to find Alana!' },
+    // Level 6: Levi keeps popping up in the background, flashing his camera, but you never catch him
+    6: { goal: 1400, goalLabel: 'Laub stadium', start: 7, max: 11.5, ramp: 1200, gap: 70, gapRand: 55, birds: 0.26, birdsAfter: 0, bgGag: true, levi: true, intro: 'Level 6: Find Levi the photographer!', tip: 'Levi keeps popping up in the background with his camera. Can you catch up to him?' },
+    // Level 7: a steep climb past the apartments, then campus and the Quad
+    7: { goal: 1500, goalLabel: 'The Quad', start: 6.5, max: 11, ramp: 1300, gap: 72, gapRand: 55, birds: 0.24, birdsAfter: 0, bgGag: true, hill: true, intro: 'Level 7: Up the hill to the Quad!', tip: 'It’s a steep climb past the apartments. Keep going to the Quad!' },
+    // Level 8: you and Levi drive out to Wellsville; the car jumps over things in the road
+    8: { goal: 1500, goalLabel: 'Thistle’s stable', start: 7.5, max: 12, ramp: 1200, gap: 64, gapRand: 50, birds: 0, birdsAfter: 0, bgGag: true, car: true, cycle: ['pasture', 'wsign', 'barn', 'pasture'], intro: 'Level 8: Road trip to Wellsville!', tip: 'You and Levi drive out to Thistle’s stable. Jump the car over things in the road!' },
+    // Level 9: opens with the photo shoot, then you run back to the call center for your shift
+    9: { goal: 1300, goalLabel: 'Call center', start: 7, max: 12, ramp: 1200, gap: 66, gapRand: 55, birds: 0.3, birdsAfter: 0, bgGag: true, intro: 'Level 9: Photo day, then back to work!', tip: 'Your shift is starting soon. Run back to the ACE call center!' }
   };
-  const unlocked = () => { try { return Math.min(MAX_LEVEL, Math.max(1, +(localStorage.getItem(LEVEL_KEY) || 1) || 1)); } catch (e) { return 1; } };
+  // Supervisors release new levels to callers and leads (once a month); supervisors can always play every level.
+  let released = 3, allOpen = false;
+  const topLevel = () => Math.min(MAX_LEVEL, released);
+  async function loadReleased() {
+    try { if (typeof window.aceGameMaxLevel === 'function') { const r = await window.aceGameMaxLevel(); released = Math.max(1, Math.min(MAX_LEVEL, +r.max || 3)); allOpen = !!r.all; } } catch (e) { /* keep the last value */ }
+  }
+  const unlocked = () => { if (allOpen) return topLevel(); try { return Math.min(topLevel(), Math.max(1, +(localStorage.getItem(LEVEL_KEY) || 1) || 1)); } catch (e) { return 1; } };
   const unlock = n => { try { if (+(localStorage.getItem(LEVEL_KEY) || 1) < n) localStorage.setItem(LEVEL_KEY, String(n)); } catch (e) { /* storage blocked */ } };
   const playerName = () => { try { return (window.aceMyFirstName && window.aceMyFirstName()) || 'Aggie'; } catch (e) { return 'Aggie'; } };
   const introMsg = () => triesLeft() ? 'Level ' + level + '. ' + (unlimited() ? 'You have unlimited tries.' : 'You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + ').') + ' Jump: Space, ↑ or tap. Duck: ↓. ' + LEVELS[level].tip : OUT_MSG;
@@ -430,19 +444,23 @@
     shake = null; shakeDone = false; leaves = []; gag = null; gagDone = false;
     coins = []; coinCount = 0; pops = []; runSaved = false;
     flash = ''; flashFor = 0;
+    intro = null; hillA = LEVELS[level].hill ? HILL_A : 0; wasHill = !!LEVELS[level].hill; bgLevi = null; leviCd = 200; leviSeen = false; whiteFx = 0;
     player = { x: 300, y: GROUND - 52, vy: 0, duck: false, onGround: true };
     obstacles = []; spawnIn = 110;
     clouds = [0, 1, 2, 3, 4].map(i => ({ x: i * 210 + 40, y: 18 + (i % 3) * 16, s: 0.7 + (i % 2) * 0.4 }));
     trees = []; for (let i = 0; i < 9; i++) trees.push({ x: i * 120 + 380 + (i % 3) * 20, kind: i % 3 });
-    // Level 1 starts at the ACE call center; Level 2 starts out on campus
-    buildings = level === 1 ? [{ type: 'callcenter', x: 110 }] : [{ type: 'library', x: 40 }]; nextBuilding = 0;
-    let bx = level === 1 ? 110 + BLDG.callcenter.w + 90 : 40 + BLDG.library.w + 80;
-    while (bx < W + 300) { const type = CYCLE[nextBuilding++ % CYCLE.length]; buildings.push({ type, x: bx }); bx += BLDG[type].w + 70 + Math.random() * 60; }
+    // Levels 1 and 6 start at the ACE call center, Level 7 at the bottom of the hill, Level 8 out in the country
+    const first = { 1: 'callcenter', 6: 'callcenter', 7: 'apts', 8: 'barn' }[level] || 'library', fx = first === 'callcenter' ? 110 : 40;
+    buildings = [{ type: first, x: fx }]; nextBuilding = 0;
+    let bx = fx + BLDG[first].w + 85;
+    while (bx < W + 300) { const cy = cyc(), type = cy[nextBuilding++ % cy.length]; buildings.push({ type, x: bx }); bx += BLDG[type].w + 70 + Math.random() * 60; }
   }
   function jump() {
     if (panelOpen || boardOpen) return;
+    if (intro) { tapIntro(); return; }
     if (ending) {
       const e = ending;
+      if (!e.done && e.steps) { if (e.step >= 0) scriptTap(e); return; }
       if (!e.done && e.who === 'l4') {
         const st = L4[e.step];
         if (st && st.say) { const full = st.text.length * (st.slow || TYPE); if (e.t - e.ss < full) e.ss = e.t - full; else nextL4(e); }
@@ -452,12 +470,18 @@
         if (e.arrived) { const len = e.lines[e.li].length; if (e.t - e.ls < len * TYPE) e.ls = e.t - len * TYPE; else if (e.li < e.lines.length - 1) { e.li++; e.ls = e.t; } else finishLevel(); }
         return;
       }
-      level = Math.min(MAX_LEVEL, e.level + 1); reset(); started = false; syncLevels();
+      level = Math.min(topLevel(), e.level + 1); reset(); started = false; syncLevels();
       overlay.querySelector('.gameMsg').textContent = introMsg(); return;
     }
     if (over) { if (!useTry()) return; reset(); overlay.querySelector('.gameMsg').textContent = runMsg(); return; }
-    if (!started) { if (!useTry()) return; started = true; overlay.querySelector('.gameMsg').textContent = runMsg(); }
+    if (!started) { if (!startRun() || intro) return; }
     if (player.onGround) { player.vy = -12.8; player.onGround = false; }
+  }
+  function startRun() {
+    if (!useTry()) return false;
+    started = true;
+    if (level === 9) startIntro(); else overlay.querySelector('.gameMsg').textContent = runMsg();
+    return true;
   }
   // Obstacles are spaced in time, not distance, so there is always room to land and jump again
   // (a jump lasts about 40 frames), whatever the speed.
@@ -470,7 +494,7 @@
       // eagle bait: a coin just in front of a high eagle, or just above a low one (jump instead of ducking)
       if (r < 0.35) coins.push(high ? { x: x0 - 22, y: GROUND - 116 } : { x: x0 + 12, y: GROUND - 84 });
     } else {
-      const k = OBST[Math.floor(Math.random() * OBST.length)];
+      const set = L.car ? OBST_ROAD : OBST, k = set[Math.floor(Math.random() * set.length)];
       obstacles.push({ kind: k, x: x0, y: GROUND - k.h });
       // coins are tucked into awkward spots, so grabbing one is a risk
       if (r < 0.18) coins.push({ x: x0 - 34, y: GROUND - 22 });                                   // right in front of it: jump late or miss
@@ -677,9 +701,355 @@
     if (shake && s.x !== undefined) s.x -= speed;
   }
 
+  /* ---------- Levels 6-9: Levi the photographer, the hill, the drive to Wellsville and the photo shoot ---------- */
+  // Levi, drawn on the same 2px grid as everyone else: short brown hair, a trim beard, an olive jacket,
+  // khakis and a camera on a strap. With shoot on, the camera is up at his face.
+  function drawLevi(x, y, f, shoot, wave) {
+    const P = (cx, cy, w, h, c) => R(x + cx * 2, y + cy * 2, w * 2, h * 2, c);
+    const SKIN = '#eec09d', HAIR = '#5a3a24', HAIR_D = '#40291a', BEARD = '#6e4a30', JKT = '#56653a', JKT_D = '#44512e', SHIRT = '#ece9e2', PANTS = '#bfae84', SHOE = '#4a3526', CAM = '#1c1f22';
+    const la = f === 1 ? 1 : 0, ra = f === 2 ? 1 : 0;
+    P(5, 21, 3, 9 - la, PANTS); P(10, 21, 3, 9 - ra, PANTS);
+    P(4 - la, 30 - la, 4, 2, SHOE); P(10 + ra, 30 - ra, 4, 2, SHOE);
+    P(3, 12, 12, 10, JKT); P(7, 12, 4, 9, SHIRT); P(6, 12, 1, 9, JKT_D); P(11, 12, 1, 9, JKT_D);
+    P(5, 12, 1, 5, '#2a2a2a'); P(12, 12, 1, 5, '#2a2a2a');                       // camera strap
+    P(7, 11, 4, 1, SKIN); P(4, 3, 10, 8, SKIN); P(3, 5, 1, 3, SKIN); P(14, 5, 1, 3, SKIN);
+    P(4, 1, 10, 2, HAIR); P(5, 0, 8, 1, HAIR); P(4, 3, 1, 2, HAIR); P(13, 3, 1, 2, HAIR); P(9, -1, 4, 1, HAIR_D);   // hair with a little quiff
+    P(4, 8, 1, 2, BEARD); P(13, 8, 1, 2, BEARD); P(5, 10, 8, 1, BEARD); P(6, 9, 1, 1, BEARD); P(11, 9, 1, 1, BEARD);  // trim beard
+    P(6, 5, 2, 1, HAIR_D); P(10, 5, 2, 1, HAIR_D); P(6, 6, 2, 1, '#3b5a78'); P(10, 6, 2, 1, '#3b5a78');
+    P(8, 7, 2, 1, shade(SKIN, -0.12)); P(6, 8, 6, 1, BEARD); P(7, 9, 4, 1, '#ffffff');
+    if (shoot) {   // both hands up, camera over his eyes
+      P(1, 9, 2, 8, JKT); P(15, 9, 2, 8, JKT); P(2, 7, 2, 2, SKIN); P(14, 7, 2, 2, SKIN);
+      P(4, 4, 10, 5, CAM); P(5, 3, 3, 1, CAM); P(8, 5, 4, 3, '#3d4a57'); P(9, 6, 2, 1, '#9fd8ff');
+    } else {
+      P(1, 13, 2, 7, JKT); P(1, 20, 2, 2, SKIN);
+      if (wave) { P(15, 6, 2, 7, JKT); P(15, 4, 2, 2, SKIN); } else { P(15, 13, 2, 7, JKT); P(15, 20, 2, 2, SKIN); }
+      P(6, 17, 6, 3, CAM); P(8, 18, 2, 1, '#9fd8ff');                            // camera hanging at his chest
+    }
+  }
+  const LEVI_H = 64;
+  const drawLeviCached = (x, y, f, shoot, wave) => {
+    const sp = cached('lv' + f + !!shoot + !!wave, () => outlined(paint(56, 84, () => drawLevi(10, 14, f, shoot, wave)), [['rgba(15,36,57,.7)', 1]]));
+    ctx.drawImage(sp.c, Math.round(x - 10 - sp.pad), Math.round(y - 14 - sp.pad));
+  };
+  function nameTag(nm, cx, y) {
+    ctx.font = '800 10px system-ui, sans-serif'; const tw = ctx.measureText(nm).width + 10;
+    roundBox(cx - tw / 2, y, tw, 14, 4); ctx.fillStyle = USU; ctx.fill();
+    text(nm, cx, y + 11, '800 10px system-ui, sans-serif', '#fff');
+  }
+  // Two students on the Quad, posing for Levi.
+  const STU_A = { skin: '#c98e6a', hair: '#1b1512', stache: '#c98e6a', eyes: '#2a1f1a', shirt: '#1f5fa8', pants: '#2f3640' };
+  const STU_B = { skin: '#f2d0b5', hair: '#e0b25e', stache: '#f2d0b5', eyes: '#4a6a8a', shirt: '#e5e7ea', pants: '#27466b', messy: true };
+  const drawStudentsCached = (x, y, wave) => {
+    const sp = cached('stu' + wave, () => outlined(paint(100, 84, () => { drawTech(10, 14, 0, wave, STU_A); drawTech(54, 14, 0, false, STU_B); }), [['rgba(15,36,57,.7)', 1]]));
+    ctx.drawImage(sp.c, Math.round(x - 10 - sp.pad), Math.round(y - 14 - sp.pad));
+  };
+  // Levi's car for the drive to Wellsville: you up front, Levi in the back seat.
+  const CAR_H = 45;
+  function drawCar(x, y, f, inCar) {
+    const BODY = '#2b9fd8', BODY_D = '#1d7fb3', WIN = '#cdeefb';
+    poly([[x + 2, y + 18], [x + 22, y + 16], [x + 32, y + 2], [x + 72, y + 2], [x + 86, y + 16], [x + 98, y + 19], [x + 100, y + 34], [x, y + 34]], BODY);
+    poly([[x + 26, y + 16], [x + 35, y + 5], [x + 50, y + 5], [x + 50, y + 16]], WIN);
+    poly([[x + 53, y + 16], [x + 53, y + 5], [x + 70, y + 5], [x + 80, y + 16]], WIN);
+    if (inCar) {
+      ellipse(x + 42, y + 12, 5, 5.5, '#eec09d'); R(x + 37, y + 5, 10, 4, '#5a3a24'); R(x + 38, y + 14, 8, 2, '#6e4a30');   // Levi in back
+      ellipse(x + 64, y + 12, 5, 5.5, look.skin); R(x + 59, y + 5, 10, 4, look.hairColor); R(x + 68, y + 9, 2, 5, look.headset);  // you, driving
+    }
+    R(x + 30, y + 7, 18, 2, 'rgba(255,255,255,.55)'); R(x + 56, y + 7, 12, 2, 'rgba(255,255,255,.55)');
+    R(x + 51, y + 16, 2, 16, BODY_D); R(x + 56, y + 20, 6, 2, BODY_D); R(x + 30, y + 20, 6, 2, BODY_D);
+    R(x + 95, y + 21, 5, 5, '#fff3b0'); R(x, y + 21, 3, 6, '#d64545');
+    R(x - 2, y + 31, 104, 4, '#7d8b96');
+    text('AGGIES', x + 26, y + 29, '900 7px system-ui, sans-serif', '#ffffff');
+    [x + 22, x + 78].forEach(cx => {
+      ellipse(cx, y + 36, 9, 9, '#1f2327'); ellipse(cx, y + 36, 4.5, 4.5, '#c9d1d6');
+      if (f) R(cx - 4, y + 35, 8, 2, '#1f2327'); else R(cx - 1, y + 32, 2, 8, '#1f2327');
+    });
+  }
+  const drawCarCached = (x, y, f, inCar) => {
+    const sp = cached('car' + lookKey() + f + inCar, () => outlined(paint(132, 80, () => drawCar(16, 16, f, inCar)), OUTLINE));
+    ctx.drawImage(sp.c, Math.round(x - 16 - sp.pad), Math.round(y - 16 - sp.pad));
+  };
+  // Things in the road on the way to Wellsville.
+  const OBST_ROAD = [
+    { name: 'a traffic cone', w: 24, h: 32, draw(x, y) {
+      R(x, y + 28, 24, 4, '#d9521f'); poly([[x + 4, y + 28], [x + 10, y], [x + 14, y], [x + 20, y + 28]], '#f26a2e');
+      R(x + 7, y + 9, 10, 4, '#ffffff'); R(x + 5, y + 18, 14, 4, '#ffffff');
+    } },
+    { name: 'a hay bale', w: 48, h: 32, draw(x, y) {
+      R(x, y + 2, 48, 30, '#e0b84f'); R(x, y + 2, 48, 3, '#f0d27a');
+      for (let i = 0; i < 6; i++) R(x + 4 + i * 8, y + 7, 2, 23, '#c99a35');
+      R(x + 13, y + 2, 3, 30, '#8a5a2b'); R(x + 32, y + 2, 3, 30, '#8a5a2b');
+    } },
+    { name: 'a road work sign', w: 46, h: 36, draw(x, y) {
+      R(x + 6, y + 16, 4, 20, '#8d6e4b'); R(x + 36, y + 16, 4, 20, '#8d6e4b');
+      R(x, y + 14, 46, 10, '#ffffff'); for (let i = 0; i < 4; i++) poly([[x + 2 + i * 12, y + 24], [x + 8 + i * 12, y + 14], [x + 13 + i * 12, y + 14], [x + 7 + i * 12, y + 24]], '#f28c28');
+      R(x + 5, y, 36, 12, '#f2a33a'); text('ROAD WORK', x + 23, y + 9, '900 6px system-ui, sans-serif', '#1a1a1a');
+    } }
+  ];
+  // Scenery for the new levels.
+  function drawStadium(x) {   // the Laub stadium: seating bowl, press box, light towers
+    const base = LAWN_TOP + 2;
+    [x + 18, x + 372].forEach(lx => {
+      R(lx, base - 172, 4, 172, '#5d6b75'); R(lx - 12, base - 186, 28, 16, '#3d4852');
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) R(lx - 10 + i * 9, base - 184 + j * 7, 7, 5, '#fff6c8');
+    });
+    poly([[x + 30, base], [x + 30, base - 62], [x + 370, base - 92], [x + 370, base]], '#b9c1c8');
+    for (let r = 0; r < 6; r++) poly([[x + 34, base - 58 + r * 9], [x + 366, base - 88 + r * 9], [x + 366, base - 84 + r * 9], [x + 34, base - 54 + r * 9]], r % 2 ? '#2b4f86' : '#1f3f73');
+    R(x + 190, base - 118, 120, 28, '#e8ecef'); R(x + 196, base - 112, 108, 10, '#5f8297'); text('AGGIES', x + 250, base - 94, '900 9px system-ui, sans-serif', USU);
+    R(x + 30, base - 22, 340, 22, '#8d969d'); for (let i = 0; i < 9; i++) R(x + 210 + i * 17, base - 16, 10, 16, '#59636b');
+    R(x + 46, base - 52, 150, 52, '#c9b79a'); for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) R(x + 54 + i * 23, base - 34 + r * 16, 14, 10, '#7fa9c2');
+    R(x + 56, base - 48, 130, 12, USU); text('LAUB COMPLEX', x + 121, base - 39, '800 8px system-ui, sans-serif', '#fff');
+  }
+  function drawApts(x) {      // apartment building with balconies (on the hill)
+    const base = LAWN_TOP + 2, h = 122;
+    R(x, base - h, 190, h, '#e2d3b8'); R(x - 3, base - h - 5, 196, 6, '#8b7a63');
+    for (let f = 0; f < 4; f++) for (let i = 0; i < 5; i++) {
+      R(x + 12 + i * 36, base - h + 10 + f * 28, 16, 14, '#9fc6dc');
+      R(x + 8 + i * 36, base - h + 25 + f * 28, 24, 3, '#6d5d4b'); R(x + 8 + i * 36, base - h + 20 + f * 28, 2, 5, '#6d5d4b'); R(x + 30 + i * 36, base - h + 20 + f * 28, 2, 5, '#6d5d4b');
+    }
+    R(x + 86, base - 18, 18, 18, '#5c4a3a');
+  }
+  function drawApts2(x) {     // a brick apartment building, with a FOR RENT sign out front
+    const base = LAWN_TOP + 2, h = 96;
+    R(x, base - h, 170, h, '#b8664a'); R(x - 3, base - h - 6, 176, 7, '#6e3a2a');
+    for (let r = 0; r < 11; r++) R(x, base - h + 6 + r * 8, 170, 1, '#a35a40');
+    for (let f = 0; f < 3; f++) for (let i = 0; i < 4; i++) { R(x + 14 + i * 40, base - h + 12 + f * 28, 22, 16, '#a9cfe2'); R(x + 12 + i * 40, base - h + 28 + f * 28, 26, 2, '#e8dccb'); }
+    R(x + 142, base - 26, 3, 26, '#6b4a2f'); R(x + 128, base - 34, 32, 12, '#ffffff'); text('FOR RENT', x + 144, base - 25, '900 6px system-ui, sans-serif', '#b8433a');
+  }
+  function drawARC(x) {       // the ARC, USU's Aggie Recreation Center
+    const base = LAWN_TOP + 2;
+    R(x, base - 82, 190, 82, '#4a5560'); R(x - 2, base - 88, 194, 7, '#2f3a44');
+    R(x + 10, base - 72, 170, 60, '#7fb5d3'); for (let i = 1; i < 10; i++) R(x + 10 + i * 17, base - 72, 2, 60, '#4a6d82'); R(x + 10, base - 44, 170, 2, '#4a6d82');
+    R(x + 88, base - 26, 32, 26, '#2f3a44'); R(x + 92, base - 22, 24, 22, '#9fc6dc'); R(x + 103, base - 22, 2, 22, '#2f3a44');
+    R(x + 190, base - 100, 100, 100, '#e9ecee'); R(x + 188, base - 104, 104, 5, '#cfd5d9');
+    text('ARC', x + 240, base - 60, '900 30px system-ui, sans-serif', USU);
+    R(x + 190, base - 50, 100, 6, ACCENT); text('AGGIE RECREATION CENTER', x + 240, base - 32, '800 7px system-ui, sans-serif', '#33475b');
+  }
+  function drawQuad(x) {      // the Quad: a big lawn in front of Old Main
+    const base = LAWN_TOP + 2, back = LAWN_TOP - 30;
+    drawTree(x - 6, 2); drawTree(x + 500, 2);
+    ctx.save(); ctx.translate(x + 120, back); ctx.scale(0.8, 0.8); ctx.translate(-(x + 120), -(LAWN_TOP + 2)); drawOldMain(x + 120); ctx.restore();
+    R(x - 20, back, 600, base - back + 6, '#7fbf5e');
+    for (let i = 0; i < 15; i++) R(x - 20 + i * 40, back, 20, base - back + 6, '#89c866');
+    const door = x + 120 + 150 * 0.8;
+    poly([[door - 6, back], [door + 6, back], [x + 560, base + 6], [x + 530, base + 6]], '#e6dccb');
+    poly([[door - 6, back], [door + 6, back], [x - 10, base + 6], [x - 40, base + 6]], '#e6dccb');
+    drawTree(x + 40, 0); drawTree(x + 440, 1);
+    R(x + 300, base - 14, 66, 16, '#d8ccb0'); text('THE QUAD', x + 333, base - 3, '900 8px system-ui, sans-serif', '#5b4a36');
+  }
+  function drawHorse(hx, base, c, mane) {
+    ellipse(hx, base - 20, 15, 8, c);
+    R(hx - 11, base - 16, 3, 16, c); R(hx - 5, base - 16, 3, 16, c); R(hx + 5, base - 16, 3, 16, c); R(hx + 10, base - 16, 3, 16, c);
+    poly([[hx + 10, base - 24], [hx + 18, base - 38], [hx + 24, base - 36], [hx + 16, base - 20]], c);
+    ellipse(hx + 23, base - 35, 6, 4, c); R(hx + 17, base - 42, 2, 5, c);
+    poly([[hx + 12, base - 26], [hx + 17, base - 40], [hx + 15, base - 40], [hx + 10, base - 27]], mane);
+    poly([[hx - 15, base - 22], [hx - 21, base - 10], [hx - 17, base - 10], [hx - 13, base - 20]], mane);
+  }
+  function drawFence(x, w, base) {
+    R(x, base - 16, w, 3, '#f4efe6'); R(x, base - 8, w, 3, '#f4efe6');
+    for (let i = 0; i <= w; i += 26) R(x + i, base - 20, 4, 20, '#e6ded0');
+  }
+  function drawBarn(x) {      // a red barn, a silo and a horse
+    const base = LAWN_TOP + 2, RED = '#b23a2e', RED_D = '#8e2c22', TRIM = '#f4efe6';
+    R(x + 172, base - 110, 34, 110, '#c9ccd0'); ellipse(x + 189, base - 110, 17, 12, '#9aa3aa'); for (let i = 1; i < 6; i++) R(x + 172, base - 110 + i * 18, 34, 1, '#b2b7bc');
+    R(x + 30, base - 70, 132, 70, RED);
+    poly([[x + 24, base - 70], [x + 40, base - 100], [x + 96, base - 120], [x + 152, base - 100], [x + 168, base - 70]], '#5a4a42');
+    R(x + 85, base - 98, 22, 18, TRIM); R(x + 88, base - 95, 16, 12, RED_D);
+    R(x + 70, base - 44, 52, 44, RED_D); R(x + 70, base - 44, 52, 3, TRIM); R(x + 70, base - 44, 3, 44, TRIM); R(x + 119, base - 44, 3, 44, TRIM); R(x + 95, base - 44, 2, 44, TRIM);
+    ctx.strokeStyle = TRIM; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 72, base - 42); ctx.lineTo(x + 95, base); ctx.moveTo(x + 95, base - 42); ctx.lineTo(x + 72, base); ctx.moveTo(x + 97, base - 42); ctx.lineTo(x + 120, base); ctx.moveTo(x + 120, base - 42); ctx.lineTo(x + 97, base); ctx.stroke();
+    drawFence(x, 260, base + 4); drawHorse(x + 228, base + 2, '#7a4a2a', '#3a2416');
+  }
+  function drawPasture(x) {   // fenced pasture with horses and a hay stack
+    const base = LAWN_TOP + 2;
+    drawTree(x + 170, 0);
+    drawHorse(x + 50, base, '#e9e2d6', '#9a8f80'); drawHorse(x + 120, base + 2, '#5b3a22', '#2a190e');
+    R(x + 196, base - 20, 34, 20, '#e0b84f'); R(x + 202, base - 30, 22, 12, '#e8c766');
+    drawFence(x, 240, base + 4);
+  }
+  const STABLE_DOOR = 172;
+  function drawStable(x) {    // Thistle's stable in Wellsville
+    const base = LAWN_TOP + 2, RED = '#a5462f', TRIM = '#f4efe6';
+    R(x + 20, base - 82, 300, 82, RED);
+    poly([[x + 10, base - 82], [x + 170, base - 134], [x + 330, base - 82]], '#4e4440'); R(x + 10, base - 84, 320, 3, TRIM);
+    for (let i = 0; i < 4; i++) { R(x + 40 + i * 30, base - 60, 18, 16, TRIM); R(x + 43 + i * 30, base - 57, 12, 10, '#3a2a20'); }
+    for (let i = 0; i < 3; i++) { R(x + 220 + i * 30, base - 60, 18, 16, TRIM); R(x + 223 + i * 30, base - 57, 12, 10, '#3a2a20'); }
+    R(x + STABLE_DOOR - 26, base - 56, 52, 56, TRIM); R(x + STABLE_DOOR - 22, base - 52, 44, 52, '#2a1d16');
+    R(x + 98, base - 118, 144, 20, USU); text('THISTLE’S STABLE', x + 170, base - 104, '900 10px system-ui, sans-serif', '#fff');
+    R(x + 280, base - 22, 30, 22, '#e0b84f'); R(x + 284, base - 32, 22, 12, '#e8c766');
+    drawFence(x - 40, 60, base + 4);
+  }
+  Object.assign(BLDG, {
+    stadium: { w: 400, draw: drawStadium }, apts: { w: 190, draw: drawApts }, apts2: { w: 170, draw: drawApts2 }, arc: { w: 290, draw: drawARC },
+    quad: { w: 560, draw: drawQuad }, barn: { w: 260, draw: drawBarn }, pasture: { w: 240, draw: drawPasture }, stable: { w: 340, draw: drawStable }
+  });
+  const bigMountains = () => cached('bigmtn', () => paint(700, LAWN_TOP, () => {
+    poly([[0, LAWN_TOP], [90, 60], [150, 92], [250, 34], [340, 96], [430, 50], [540, 100], [610, 66], [700, LAWN_TOP]], '#869fb5');
+    poly([[74, 72], [90, 60], [108, 74]], '#f4f8fb'); poly([[230, 48], [250, 34], [272, 50], [252, 54]], '#f4f8fb'); poly([[414, 62], [430, 50], [448, 64]], '#f4f8fb'); poly([[596, 76], [610, 66], [624, 78]], '#f4f8fb');
+  }));
+  const pole = () => cached('pole', () => paint(40, 110, () => { R(12, 12, 4, 92, '#7a5a3c'); R(4, 18, 20, 3, '#7a5a3c'); R(6, 15, 3, 3, '#cfd6db'); R(19, 15, 3, 3, '#cfd6db'); }));
+
+  // Which buildings roll past: the hill's apartments first on Level 7, farms on Level 8.
+  const onHill = () => LEVELS[level].hill && score() < LEVELS[level].goal * 0.4;
+  const cyc = () => LEVELS[level].hill ? (onHill() ? ['apts', 'apts2'] : ['hall', 'arc', 'library', 'hall']) : (LEVELS[level].cycle || CYCLE);
+  let hillA = 0, wasHill = false;              // Level 7: how far the world is tilted up the hill
+  let bgLevi = null, leviCd = 200, leviSeen = false;   // Level 6: Levi popping up in the background
+  let whiteFx = 0, whiteLen = 1, whitePeak = 0.7;      // a camera flash whiting out the screen
+  const camFlash = (len, peak) => { whiteFx = whiteLen = len; whitePeak = peak; };
+  let intro = null;                                    // Level 9's opening scene
+  // A building slows to a stop at stopPos (its left edge); true once it has stopped.
+  function stopAt(e, stopPos) { const gap = e.bldg.x - stopPos; speed = gap <= 0.5 ? 0 : Math.min(speed, Math.max(0.6, gap / 10)); return !speed; }
+  function endBldg(type) {
+    buildings = buildings.filter(b => b.x < W);
+    const lastB = buildings[buildings.length - 1], end = lastB ? lastB.x + BLDG[lastB.type].w : 0;
+    const b = { type, x: Math.max(W + 40, end + 60) }; buildings.push(b); return b;
+  }
+  // Scripted scenes: each step is a line ({say, text, think}) or an action ({act}) the level's stepper runs.
+  function scriptNext(e) { e.step++; e.ss = e.t; if (e.step >= e.steps.length) { e.step = e.steps.length - 1; e.onEnd(e); } }
+  function scriptTap(e) { const st = e.steps[e.step]; if (!st || !st.say) return; const full = st.text.length * TYPE; if (e.t - e.ss < full) e.ss = e.t - full; else scriptNext(e); }
+  function scriptTick(e) { const st = e.steps[e.step]; if (st && st.say && e.t - e.ss > st.text.length * TYPE + 90) scriptNext(e); }
+  const meName = () => playerName().toUpperCase();
+  function sayBubble(e, st, spots) {
+    const sp = spots[st.say], chars = Math.min(st.text.length, Math.floor((e.t - e.ss) / TYPE));
+    bubble(st.say === 'me' ? meName() + (st.think ? ' (THINKING)' : '') : sp.name, st.text, [st.text], sp.x, sp.y, chars, undefined, undefined, !!st.think);
+  }
+  const QUAD_STOP = 100, STAD_STOP = 120, STABLE_STOP = 400;
+  const L7_LINES = [
+    { say: 'levi', text: 'Hi, my name is Levi, how can I help you?' },
+    { say: 'me', text: 'Thistle needs a new pasture!' },
+    { say: 'levi', text: 'We better get out to the stables right now to take some pictures for the campaign!' }
+  ];
+  function stepQuad(e) {
+    if (!e.out) { if (stopAt(e, QUAD_STOP)) { e.out = true; e.phase = 'shoot'; e.pt = 0; } return; }
+    speed = 0;
+    if (e.phase === 'shoot') { e.pt++; if (e.pt % 36 === 12) camFlash(14, 0.5); if (e.pt > 124) e.phase = 'walk'; return; }
+    if (e.phase === 'walk') { e.lx -= 1.6; if (e.lx <= 420) { e.lx = 420; e.phase = 'talk'; e.step = 0; e.ss = e.t; } return; }
+    if (!e.done) scriptTick(e);
+  }
+  function drawQuadScene(e) {
+    if (!e.out) return;
+    const shoot = e.phase === 'shoot';
+    drawStudentsCached(690, GROUND - TECH_H, shoot && whiteFx > 6);
+    drawLeviCached(e.lx, GROUND - LEVI_H, e.phase === 'walk' ? 1 + Math.floor(e.t / 8) % 2 : 0, shoot, false);
+    if (shoot && whiteFx > 8) text('CLICK!', e.lx + 46, GROUND - LEVI_H - 6, '900 13px system-ui, sans-serif', NAVY);
+    if (e.phase === 'talk') {
+      nameTag('Levi', e.lx + 18, GROUND - LEVI_H - 26);
+      sayBubble(e, e.steps[e.step], { levi: { name: 'LEVI', x: e.lx + 16, y: GROUND - LEVI_H - 28 }, me: { x: player.x + 14, y: player.y - 2 } });
+    }
+    if (e.done) drawBanner(e);
+  }
+  function stepFarm(e) {
+    if (!e.out) { if (stopAt(e, STABLE_STOP)) { e.out = true; e.phase = 'hop'; e.pt = 0; e.tx = e.bldg.x + STABLE_DOOR - 45; } return; }
+    speed = 0;
+    if (e.phase === 'hop') { e.pt++; if (e.pt > 44) e.phase = 'thistle'; return; }
+    if (e.phase === 'thistle') { e.tx -= 1.3; if (e.tx <= 470) { e.tx = 470; e.phase = 'talk'; e.step = 0; e.ss = e.t; } return; }
+    if (!e.done) scriptTick(e);
+  }
+  function drawFarmScene(e) {
+    if (!e.out) return;
+    const k = Math.min(1, e.pt / 30), arc = Math.sin(Math.PI * k) * 26;
+    drawLeviCached(player.x - 40 - 50 * k, GROUND - LEVI_H - arc * 0.8, 0, false, e.phase === 'talk' && Math.floor(e.t / 14) % 2 === 0);
+    drawCallerCached(player.x + 40 + 52 * k, GROUND - 52 - arc, false, 0, k < 1);
+    if (e.phase !== 'hop') drawObstacle({ kind: THISTLE, x: e.tx }, GROUND - THISTLE.h, e.phase === 'thistle' ? Math.floor(e.t / 6) % 2 : 0);
+    if (e.phase === 'talk') {
+      nameTag('Levi', player.x - 72, GROUND - LEVI_H - 26);
+      sayBubble(e, e.steps[e.step], { levi: { name: 'LEVI', x: player.x - 74, y: GROUND - LEVI_H - 28 } });
+    }
+    if (e.done) drawBanner(e);
+  }
+  // Level 9 opens at the stable: Levi takes Thistle's pictures, then it's later, back on campus.
+  function startIntro() {
+    intro = { phase: 'shoot', t: 0, step: -1, ss: 0, lx: player.x + 120, steps: [
+      { say: 'levi', text: 'These photos look great! Give me a day or so and I will send them over to you! Thanks ' + playerName() + '!' },
+      { say: 'me', think: true, text: 'I better go back to the call center, my shift is starting soon.' },
+      { act: 'leave' }], onEnd: () => { intro = null; spawnIn = 90; overlay.querySelector('.gameMsg').textContent = runMsg(); } };
+    overlay.querySelector('.gameMsg').textContent = 'Photo day at Thistle’s stable… (tap to skip ahead)';
+  }
+  function stepIntro() {
+    const i = intro; i.t++;
+    if (i.phase === 'shoot') { if (i.t % 42 === 20) camFlash(18, 0.8); if (i.t > 220) { i.phase = 'later'; i.t = 0; } return; }
+    if (i.phase === 'later') { if (i.t > 100) { i.phase = 'talk'; i.step = 0; i.ss = i.t; } return; }
+    const st = i.steps[i.step];
+    if (st.act === 'leave') { i.lx += 2.4; if (i.lx > W + 40) scriptNext(i); } else scriptTick(i);
+  }
+  function tapIntro() {
+    if (intro.phase !== 'talk') { intro.phase = 'talk'; intro.step = 0; intro.ss = intro.t; whiteFx = 0; return; }
+    scriptTap(intro);
+  }
+  function drawIntroScene() {
+    const i = intro;
+    if (i.phase === 'later') {
+      R(0, 0, W, H, NAVY);
+      text('Later that day, back on campus…', W / 2, H / 2 + 6, '900 26px system-ui, sans-serif', '#ffffff');
+      return;
+    }
+    ctx.drawImage(sky(), 0, 0);
+    ctx.drawImage(bigMountains(), 0, 0); ctx.drawImage(bigMountains(), 700, 0);
+    R(0, LAWN_TOP, W, H - LAWN_TOP, '#9cc26b');
+    ctx.drawImage(bldgSp('stable'), 360 - BG_PAD, 0);
+    R(0, GROUND - 6, W, H - GROUND + 6, '#b7a27a'); R(0, GROUND - 6, W, 2, '#9c8862');
+    drawObstacle({ kind: THISTLE, x: 640 }, GROUND - THISTLE.h + (whiteFx > 10 ? -3 : 0), 0);
+    drawLeviCached(500, GROUND - LEVI_H, 0, true, false);
+    drawCallerCached(250, GROUND - 52, false, 0, false);
+    if (whiteFx > 8) text('CLICK!', 548, GROUND - LEVI_H - 8, '900 15px system-ui, sans-serif', NAVY);
+    R(W / 2 - 170, 30, 340, 34, '#ffffffe6'); text('Photo shoot at Thistle’s stable', W / 2, 53, '900 17px system-ui, sans-serif', NAVY);
+    if (whiteFx > 0) R(0, 0, W, H, 'rgba(255,255,255,' + (whiteFx / whiteLen * whitePeak).toFixed(3) + ')');
+  }
+  function drawIntroTalk() {
+    const i = intro, st = i.steps[i.step];
+    drawLeviCached(i.lx, GROUND - LEVI_H, st.act === 'leave' ? 1 + Math.floor(i.t / 8) % 2 : 0, false, st.act === 'leave');
+    if (st.say) {
+      nameTag('Levi', i.lx + 18, GROUND - LEVI_H - 26);
+      sayBubble(i, st, { levi: { name: 'LEVI', x: i.lx + 16, y: GROUND - LEVI_H - 28 }, me: { x: player.x + 14, y: player.y - 2 } });
+    }
+  }
+
+  const HILL_A = 0.14;
+  function drawWSign(x) {     // the road sign into Wellsville
+    const base = LAWN_TOP + 2;
+    R(x + 20, base - 62, 4, 62, '#7d8b96'); R(x + 56, base - 62, 4, 62, '#7d8b96');
+    R(x + 6, base - 84, 68, 36, '#1f7a3e'); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(x + 9, base - 81, 62, 30);
+    text('WELLSVILLE', x + 40, base - 68, '900 8px system-ui, sans-serif', '#fff'); text('5 MI', x + 40, base - 57, '800 8px system-ui, sans-serif', '#fff');
+  }
+  BLDG.wsign = { w: 80, draw: drawWSign };
+  // Level 6: every so often Levi pops up in the background, takes a picture or three, and is gone.
+  function stepLevi() {
+    if (!bgLevi) { if (!approaching && --leviCd <= 0) { bgLevi = { x: W + 30, t: 0 }; leviCd = 260 + Math.random() * 200; } return; }
+    const b = bgLevi; b.t++; b.x -= speed * 0.5;
+    if ((b.t === 50 || b.t === 100 || b.t === 150) && b.x > 80 && b.x < W - 40) {
+      camFlash(18, 0.45);
+      if (!leviSeen) { leviSeen = true; flash = 'Was that Levi? He keeps disappearing!'; flashFor = 170; }
+    }
+    if (b.t > 175 || b.x < -60) bgLevi = null;   // and he's gone again
+  }
+  function drawBgLevi() {
+    const b = bgLevi, k = b.t % 50, shoot = k > 30 || k < 4;
+    drawLeviCached(b.x, LAWN_TOP + 8 - LEVI_H, 0, shoot, false);
+    nameTag('Levi?', b.x + 18, LAWN_TOP + 8 - LEVI_H - 22);
+  }
+  // The scripted endings of Levels 6 to 9.
+  function startScripted(base) {
+    const sc = {
+      6: ['think', 'stadium', 'Here’s the Laub stadium…', [{ say: 'me', think: true, text: 'Hm… no Levi here. I think I will try the Quad. Ugh, I hate going up this hill!' }]],
+      7: ['quad', 'quad', 'The Quad! Is that Levi over there?', L7_LINES],
+      8: ['farm', 'stable', 'Thistle’s stable, out in Wellsville…', [{ say: 'levi', text: 'Hi Thistle, we are here to take some pictures for your fundraising campaign!' }]],
+      9: ['arrive', 'callcenter', 'Back at the ACE call center…', [{ say: 'me', think: true, text: 'Made it to the call center, right on time for my shift!' }]]
+    }[level];
+    bgLevi = null;   // he's never there when you arrive
+    ending = { ...base, who: sc[0], bldg: endBldg(sc[1]), out: false, step: -1, ss: 0, steps: sc[3], onEnd: finishLevel, lx: 640, phase: '', pt: 0, tx: 0 };
+    overlay.querySelector('.gameMsg').textContent = sc[2];
+  }
+  function stepThink(e) {
+    if (!e.out) { if (stopAt(e, e.who === 'arrive' ? CC_STOP : STAD_STOP)) { e.out = true; e.step = 0; e.ss = e.t; } return; }
+    speed = 0;
+    if (!e.done) scriptTick(e);
+  }
+  function drawThinkScene(e) {
+    if (e.out && e.step >= 0) sayBubble(e, e.steps[e.step], { me: { x: player.x + 14, y: player.y - 2 } });
+    if (e.done) drawBanner(e);
+  }
   function startEnding() {
     flash = ''; flashFor = 0;
     const base = { level, t: 0, arrived: 0, li: 0, ls: 0, done: false };
+    if (level >= 6) { startScripted(base); return; }
     if (level === 5) {
       buildings = buildings.filter(b => b.x < W);
       const lastB = buildings[buildings.length - 1], end = lastB ? lastB.x + BLDG[lastB.type].w : 0;
@@ -712,6 +1082,7 @@
   function stepEnding() {
     const e = ending; e.t++;
     if (e.who === 'l4') { stepL4(e); return; }
+    if (e.steps) { (e.who === 'quad' ? stepQuad : e.who === 'farm' ? stepFarm : stepThink)(e); return; }
     if (e.who === 'thistle' || e.who === 'it') {
       speed = Math.max(0, speed - 0.12);
       if (e.who === 'it' && e.done) e.x -= 2.2;   // off they go to help Jonathan
@@ -732,7 +1103,7 @@
     if (e.lines) { e.li = e.lines.length - 1; e.ls = -1e6; } else e.ss = -1e6;   // leave the last line showing in full
     unlock(e.level + 1); syncLevels(); saveRun();
     if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (err) { /* storage blocked */ } }
-    const next = e.level < MAX_LEVEL ? 'Press Space or tap to go on to Level ' + (e.level + 1) + '.' : 'You finished Aggie Dash! That’s the end for now. Press Space or tap to play Level ' + e.level + ' again.';
+    const next = e.level < topLevel() ? 'Press Space or tap to go on to Level ' + (e.level + 1) + '.' : e.level < MAX_LEVEL ? 'That’s every level for now. A new level is coming soon! Press Space or tap to play Level ' + e.level + ' again.' : 'You finished Aggie Dash! That’s the end for now. Press Space or tap to play Level ' + e.level + ' again.';
     overlay.querySelector('.gameMsg').textContent = 'Level ' + e.level + ' complete! You scored ' + score() + ' with ' + coinsText() + '. ' + (triesLeft() ? next + ' (' + triesText() + ')' : 'Come back tomorrow to keep playing.');
   }
   function wrap(str, maxW) {
@@ -744,14 +1115,19 @@
   function roundBox(x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
-  function bubble(speaker, line, allLines, tipX, tipY, chars, bx = 210, bw = 470) {
+  function bubble(speaker, line, allLines, tipX, tipY, chars, bx = 210, bw = 470, think = false) {
     const FONT = '700 16px system-ui, sans-serif', by = 34;
     ctx.font = FONT;
     const rows = Math.max(...allLines.map(l => wrap(l, bw - 36).length)), bh = 40 + rows * 22, lines = wrap(line, bw - 36);
     roundBox(bx, by, bw, bh, 14); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = NAVY; ctx.stroke();
     const tb = Math.min(Math.max(tipX - 4, bx + 20), bx + bw - 46);   // where the tail leaves the bubble
-    ctx.beginPath(); ctx.moveTo(tb, by + bh - 2); ctx.lineTo(tb + 26, by + bh - 2); ctx.lineTo(tipX, tipY); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
-    ctx.beginPath(); ctx.moveTo(tb, by + bh + 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tb + 26, by + bh + 1); ctx.stroke();
+    if (think) {
+      ctx.lineWidth = 2;
+      [[0.25, 8], [0.55, 6], [0.82, 4]].forEach(([k, r]) => { ctx.beginPath(); ctx.arc(tb + 13 + (tipX - tb - 13) * k, by + bh + (tipY - by - bh) * k, r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke(); });
+    } else {
+      ctx.beginPath(); ctx.moveTo(tb, by + bh - 2); ctx.lineTo(tb + 26, by + bh - 2); ctx.lineTo(tipX, tipY); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(tb, by + bh + 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tb + 26, by + bh + 1); ctx.stroke();
+    }
     text(speaker, bx + 18, by + 22, '900 12px system-ui, sans-serif', ACCENT, 'left');
     let left = chars;
     lines.forEach((ln, i) => { const show = ln.slice(0, Math.max(0, left)); left -= ln.length + 1; if (show) text(show, bx + 18, by + 44 + i * 22, FONT, NAVY, 'left'); });
@@ -759,6 +1135,7 @@
   function drawEnding() {
     const e = ending, talking = e.arrived && !e.done;
     if (e.who === 'l4') { drawL4(e); return; }
+    if (e.steps) { (e.who === 'quad' ? drawQuadScene : e.who === 'farm' ? drawFarmScene : drawThinkScene)(e); return; }
     let tipX, tipY;
     if (e.who === 'thistle') {
       const hop = e.arrived ? -Math.abs(Math.sin(e.t / 9)) * (e.done ? 2 : 4) : -Math.abs(Math.sin(e.t / 5)) * 6;
@@ -781,16 +1158,26 @@
   }
   function drawBanner(e) {
     roundBox(24, 178, 236, 62, 10); ctx.fillStyle = '#1d6b3e'; ctx.fill();
-    const last = e.level === MAX_LEVEL;
+    const last = e.level === MAX_LEVEL, wait = !last && e.level >= topLevel();
     text(last ? 'THE END… FOR NOW!' : 'LEVEL ' + e.level + ' COMPLETE!', 142, 204, '900 18px system-ui, sans-serif', '#fff');
-    text(last ? 'You beat every level so far!' : 'Press Space for Level ' + (e.level + 1), 142, 226, '700 13px system-ui, sans-serif', '#d7f5e3');
+    text(last ? 'You beat every level so far!' : wait ? 'New level coming soon!' : 'Press Space for Level ' + (e.level + 1), 142, 226, '700 13px system-ui, sans-serif', '#d7f5e3');
   }
 
   function step() {
     t++;
     if (flashFor > 0) flashFor--;
+    if (whiteFx > 0) whiteFx--;
+    const L = LEVELS[level];
+    if (L.hill) {   // the world tilts up the hill, then levels off back on campus
+      const up = onHill(); hillA += ((up ? HILL_A : 0) - hillA) * 0.03;
+      if (wasHill && !up && started) { flash = 'Made it up the hill! Back on campus.'; flashFor = 170; }
+      wasHill = up;
+    }
     if (!started || over) return;
-    if (ending) stepEnding(); else if (shake) stepShake(); else speed = Math.min(LEVELS[level].max, LEVELS[level].start + dist / LEVELS[level].ramp);
+    if (intro) { stepIntro(); return; }
+    if (ending) stepEnding(); else if (shake) stepShake(); else speed = Math.min(L.max, L.start + dist / L.ramp) * (1 - hillA * 1.4);
+    if (L.car) player.duck = false;
+    if (L.levi && !ending) stepLevi();
     dist += speed;
     const h = player.duck && player.onGround ? 30 : 52;
     player.vy += player.duck && !player.onGround ? 1.6 : 0.65;
@@ -817,14 +1204,15 @@
     buildings = buildings.filter(b => b.x + BLDG[b.type].w > -40);
     const lastB = buildings[buildings.length - 1];
     const end = lastB ? lastB.x + BLDG[lastB.type].w : 0;
-    if (end < W + 100 && !(ending && ending.bldg)) { const type = CYCLE[nextBuilding++ % CYCLE.length]; buildings.push({ type, x: end + 70 + Math.random() * 70 }); }
+    if (end < W + 100 && !(ending && ending.bldg)) { const cy = cyc(), type = cy[nextBuilding++ % cy.length]; buildings.push({ type, x: end + 70 + Math.random() * 70 }); }
     if (ending) return;
     // collisions, with boxes trimmed a little so it feels fair
-    const ducking = player.duck && player.onGround, pw = ducking ? 40 : 24, px = player.x + (ducking ? 2 : 4);
-    for (const c of coins) if (!c.taken && px < c.x + 16 && px + pw > c.x && player.y < c.y + 16 && player.y + h > c.y) {
+    const ducking = player.duck && player.onGround, car = L.car;
+    const pw = car ? 88 : ducking ? 40 : 24, px = car ? player.x - 26 : player.x + (ducking ? 2 : 4), py = car ? player.y + 52 - 40 : player.y, ph = car ? 40 : h;
+    for (const c of coins) if (!c.taken && px < c.x + 16 && px + pw > c.x && py < c.y + 16 && py + ph > c.y) {
       c.taken = true; coinCount++; bonus += COIN_VALUE; pops.push({ x: c.x, y: c.y, t: 0 });
     }
-    for (const o of obstacles) if (hits(px, player.y, pw, h, o, o.y)) { lose(o.kind.name); return; }
+    for (const o of obstacles) if (hits(px, py, pw, ph, o, o.y)) { lose(o.kind.name); return; }
     if (LEVELS[level].group) {   // Alejandro and Tyler jump with you, so they have to clear it too
       const ty = player.y + h - TECH_H + 4;
       for (const gx of [player.x - GROUP_DX, player.x - GROUP_DX + 44]) for (const o of obstacles) if (hits(gx + 8, ty, 22, TECH_H - 4, o, o.y)) { lose(o.kind.name); return; }
@@ -870,11 +1258,18 @@
   }));
 
   function draw() {
+    if (intro && intro.phase !== 'talk') { drawIntroScene(); return; }
+    const Lv = LEVELS[level], car = Lv.car, tilt = hillA > 0.002;
     ctx.drawImage(sky(), 0, 0);
     clouds.forEach(c => ctx.drawImage(cloud(c.s), Math.round(c.x - 45), Math.round(c.y)));
-    const mo = -(dist * 0.04) % 600; for (let k = -1; k < 3; k++) ctx.drawImage(mountains(), Math.round(mo + k * 600), 0);
+    if (car) { const mo = -(dist * 0.05) % 700; for (let k = -1; k < 3; k++) ctx.drawImage(bigMountains(), Math.round(mo + k * 700), 0); }
+    else { const mo = -(dist * 0.04) % 600; for (let k = -1; k < 3; k++) ctx.drawImage(mountains(), Math.round(mo + k * 600), 0); }
+    if (tilt) {   // going up the hill: the ground slopes up to the right
+      R(0, LAWN_TOP + 40, W, H - LAWN_TOP - 40, '#6fa356');
+      ctx.save(); ctx.translate(W / 2, GROUND); ctx.rotate(-hillA); const sc = 1 + hillA * 0.9; ctx.scale(sc, sc); ctx.translate(-W / 2, -GROUND);
+    }
     const fo = -(dist * 0.12) % 500; for (let k = -1; k < 3; k++) ctx.drawImage(hills(), Math.round(fo + k * 500), 0);
-    R(0, LAWN_TOP, W, GROUND - LAWN_TOP, '#78ad5e');
+    R(-300, LAWN_TOP, W + 600, GROUND - LAWN_TOP, car ? '#a3c26a' : '#78ad5e');
     trees.forEach(tr => ctx.drawImage(treeSp(tr.kind), Math.round(tr.x - 10), 0));
     buildings.forEach(b => ctx.drawImage(bldgSp(b.type), Math.round(b.x - BG_PAD), 0));
     if (gag) {   // the running joke: Alejandro and Tyler, shaking a tree in the background for no reason
@@ -882,12 +1277,18 @@
       ctx.drawImage(shakeTree(), Math.round(gag.x - 10 + j), LAWN_TOP + 8 - 124);
       drawTechsCached(Math.round(gag.x - 8 - j), LAWN_TOP + 8 - TECH_H, 0, t % 6 < 3);
     }
-    const lo = -(dist) % 300; for (let k = -1; k < 4; k++) ctx.drawImage(lamp(), Math.round(lo + k * 300 + 70), GROUND - 104);
-    R(0, 0, W, GROUND - 6, 'rgba(255,255,255,.30)');      // soften the scenery so obstacles pop
-    R(0, GROUND - 6, W, 14, '#d6d3cc'); R(0, GROUND - 6, W, 2, '#bdb9b0');
-    const so = -(dist) % 60; for (let k = -1; k < 17; k++) R(so + k * 60, GROUND - 6, 2, 14, '#bdb9b0');
-    R(0, GROUND + 8, W, H - GROUND - 8, '#6fa356');
-    const stripe = -(dist) % 80; for (let k = -1; k < 13; k++) R(stripe + k * 80, GROUND + 8, 40, H - GROUND - 8, '#76ab5c');
+    if (bgLevi) drawBgLevi();
+    const lo = -(dist) % 300; for (let k = -1; k < 4; k++) ctx.drawImage(car ? pole() : lamp(), Math.round(lo + k * 300 + 70), GROUND - 104);
+    R(-300, -200, W + 600, GROUND - 6 + 200, 'rgba(255,255,255,.30)');      // soften the scenery so obstacles pop
+    if (car) {   // a country road
+      R(0, GROUND - 6, W, H - GROUND + 6, '#565b61'); R(0, GROUND - 6, W, 3, '#eef0f2'); R(0, H - 6, W, 6, '#8fae5e');
+      const dash = -(dist) % 90; for (let k = -1; k < 12; k++) R(dash + k * 90, GROUND + 20, 46, 4, '#f2c94c');
+    } else {
+      R(-300, GROUND - 6, W + 600, 14, '#d6d3cc'); R(-300, GROUND - 6, W + 600, 2, '#bdb9b0');
+      const so = -(dist) % 60; for (let k = -6; k < 22; k++) R(so + k * 60, GROUND - 6, 2, 14, '#bdb9b0');
+      R(-300, GROUND + 8, W + 600, H - GROUND + 200, '#6fa356');
+      const stripe = -(dist) % 80; for (let k = -5; k < 17; k++) R(stripe + k * 80, GROUND + 8, 40, H - GROUND + 200, '#76ab5c');
+    }
     const f = Math.floor(t / 6) % 2;
     obstacles.forEach(o => drawObstacle(o, o.y, f));
     coins.forEach(c => { const sp = coinSp(Math.floor((t + c.x / 7) / 5) % 4); ctx.drawImage(sp.c, Math.round(c.x + 8 - sp.c.width / 2), Math.round(c.y - sp.pad)); });
@@ -900,8 +1301,12 @@
       if (shaking) drawTechTags(player.x - GROUP_DX);
     }
     if (ending) drawEnding();
-    const ducking = player.duck && player.onGround;
-    drawCallerCached(player.x, player.y, ducking, player.onGround && started && !over && !(ending && speed < 0.5) ? f : 0, !player.onGround);
+    if (intro) drawIntroTalk();
+    const ducking = player.duck && player.onGround, moving = player.onGround && started && !over && !intro && !(ending && speed < 0.5);
+    if (car) drawCarCached(player.x - 30, player.y + 52 - CAR_H, moving ? f : 0, !(ending && ending.out));
+    else drawCallerCached(player.x, player.y, ducking, moving ? f : 0, !player.onGround);
+    if (tilt) ctx.restore();
+    if (whiteFx > 0) R(0, 0, W, H, 'rgba(255,255,255,' + (whiteFx / whiteLen * whitePeak).toFixed(3) + ')');
     if (!ending) {   // progress toward the end of the level
       text('LEVEL ' + level, 14, 24, '900 14px system-ui, sans-serif', NAVY, 'left');
       R(80, 14, 150, 11, 'rgba(255,255,255,.8)'); R(80, 14, 150 * Math.min(1, score() / LEVELS[level].goal), 11, ACCENT);
@@ -915,7 +1320,7 @@
     if (!started) {
       R(W / 2 - 10, 34, 420, 62, '#ffffffe6');
       text(LEVELS[level].intro, W / 2 + 200, 60, '800 18px system-ui, sans-serif', NAVY);
-      text(triesLeft() ? 'Press Space or tap to head out across campus. (' + triesText() + ')' : 'Out of tries for today. Come back tomorrow!', W / 2 + 200, 84, '600 14px system-ui, sans-serif', triesLeft() ? '#33475b' : '#a3362b');
+      text(triesLeft() ? 'Press Space or tap to ' + (LEVELS[level].car ? 'hit the road' : 'head out across campus') + '. (' + triesText() + ')' : 'Out of tries for today. Come back tomorrow!', W / 2 + 200, 84, '600 14px system-ui, sans-serif', triesLeft() ? '#33475b' : '#a3362b');
     }
     if (over) { R(W / 2 - 130, 96, 260, 46, '#ffffffe6'); text('CALL DROPPED', W / 2, 128, '900 24px system-ui, sans-serif', '#a3362b'); }
   }
@@ -1044,7 +1449,7 @@
     if (e.key === 'Escape') { if (panelOpen) togglePanel(false); else if (boardOpen) toggleBoard(false); else close(); return; }
     if (panelOpen || boardOpen || (e.target.closest && e.target.closest('.gamePanel, .gameBoard'))) return;   // let the panel's buttons work normally
     if ([' ', 'ArrowUp', 'w', 'W'].includes(e.key)) { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) jump(); }
-    if (['ArrowDown', 's', 'S'].includes(e.key)) { e.preventDefault(); player.duck = e.type === 'keydown'; if (!started && e.type === 'keydown' && useTry()) started = true; }
+    if (['ArrowDown', 's', 'S'].includes(e.key)) { e.preventDefault(); player.duck = e.type === 'keydown'; if (!started && e.type === 'keydown') startRun(); }
   }
   function open() {
     if (!overlay) build();
@@ -1053,6 +1458,9 @@
     if (boardOpen) toggleBoard(false);
     overlay.querySelector('.gameMsg').textContent = introMsg();
     running = true; last = 0; acc = 0; raf = requestAnimationFrame(loop);
+    // check how many levels are released; if that changed, show the right levels (unless a run is under way)
+    const before = released + '' + allOpen;
+    loadReleased().then(() => { if (released + '' + allOpen !== before && !overlay.hidden && !started) { level = unlocked(); reset(); syncLevels(); overlay.querySelector('.gameMsg').textContent = introMsg(); } });
     overlay.querySelector('.gameClose').focus();
   }
   function close() {

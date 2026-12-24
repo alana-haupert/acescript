@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226j">
+<link rel="stylesheet" href="css/style.css?v=20261226k">
 </head>
 <body>
 <header>
@@ -341,7 +341,7 @@
       <a class="secBtn" href="#supervisor/attendance" data-sec="attendance"><strong>Attendance</strong><span>Absences and late arrivals</span></a>
       <a class="secBtn" href="#supervisor/notes" data-sec="notes"><strong>Notes from leads <span class="repBadge" id="noteBadge" hidden></span></strong><span>Notes leads send you</span></a>
       <a class="secBtn" href="#supervisor/timeoff" data-sec="timeoff"><strong>Time off &amp; availability <span class="repBadge" id="toBadge" hidden></span></strong><span>Approve requests, see who can work when</span></a>
-      <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
+      <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles, starting password and game levels</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
       <p><strong>Unpublished draft.</strong> You have changes callers can't see yet. Shared scripts won't auto-refresh on this page until you publish or discard.</p>
@@ -629,6 +629,15 @@
         <p class="pubStatus" id="startPwStatus" role="status"></p>
       </div>
       <div class="card">
+        <h2>Secret game levels</h2>
+        <p class="hint">Choose how many levels of the hidden game callers and leads can play. Release a new one each month. Supervisors can always play every level.</p>
+        <form class="startPw" id="gameLevelForm">
+          <div><label for="gameLevelSel">Callers and leads can play up to</label><select id="gameLevelSel"></select></div>
+          <button class="control primary" type="submit">Save levels</button>
+        </form>
+        <p class="pubStatus" id="gameLevelStatus" role="status"></p>
+      </div>
+      <div class="card">
         <h2>Add a person</h2>
         <p class="hint">Callers and leads can view the whole site. Supervisors can also edit everything and manage people. New people sign in with the starting password above and then choose their own.</p>
         <form class="peopleAdd" id="peopleAdd">
@@ -652,11 +661,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226j"></script>
-<script src="js/script-default.js?v=20261226j"></script>
-<script src="js/app.js?v=20261226j"></script>
-<script src="js/planned-giving-default.js?v=20261226j"></script>
-<script src="js/portal.js?v=20261226j"></script>
-<script src="js/game.js?v=20261226j"></script>
+<script src="js/config.js?v=20261226k"></script>
+<script src="js/script-default.js?v=20261226k"></script>
+<script src="js/app.js?v=20261226k"></script>
+<script src="js/planned-giving-default.js?v=20261226k"></script>
+<script src="js/portal.js?v=20261226k"></script>
+<script src="js/game.js?v=20261226k"></script>
 </body>
 </html>

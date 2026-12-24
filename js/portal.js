@@ -1574,6 +1574,27 @@
   window.aceMyUserId = () => me?.id || '';   // lets the hidden game recognize accounts with unlimited tries
   // Aggie Dash leaderboard: save a finished run, and read the whole-game top scores (both need a signed-in staff member).
   window.aceGameScore = async (level, score, coins) => { if (!me || !db) return false; const { error } = await db.from('ace_game_scores').insert({ level, score, coins }); return !error; };
+  // Aggie Dash levels: supervisors play them all; callers and leads get the levels released so far (3 to start).
+  const GAME_DEFAULT_LEVELS = 3, GAME_ALL_LEVELS = 9;
+  async function gameReleased() {
+    if (!db || !me) return GAME_DEFAULT_LEVELS;
+    const { data: row, error } = await db.from('ace_content').select('data').eq('key', 'game').maybeSingle();
+    if (error) throw error;
+    return Math.max(1, Math.min(GAME_ALL_LEVELS, +row?.data?.released || GAME_DEFAULT_LEVELS));
+  }
+  window.aceGameMaxLevel = async () => supervisor ? { max: GAME_ALL_LEVELS, all: true } : { max: await gameReleased(), all: false };
+  async function loadGameLevels() {
+    const sel = $('gameLevelSel'); if (!sel) return;
+    if (!sel.options.length) for (let n = 1; n <= GAME_ALL_LEVELS; n++) sel.append(new Option('Level ' + n, String(n)));
+    try { sel.value = String(await gameReleased()); $('gameLevelStatus').textContent = ''; }
+    catch (err) { $('gameLevelStatus').textContent = 'Could not load the game levels: ' + err.message; }
+  }
+  $('gameLevelForm').onsubmit = async e => {
+    e.preventDefault();
+    const n = +$('gameLevelSel').value;
+    const { error } = await db.from('ace_content').upsert({ key: 'game', data: { released: n }, updated_at: new Date().toISOString() });
+    $('gameLevelStatus').textContent = error ? 'Could not save: ' + error.message : 'Saved. Callers and leads can now play Levels 1 to ' + n + '.';
+  };
   window.aceGameBoard = async () => { if (!me || !db) throw new Error('signed out'); const { data, error } = await db.rpc('ace_game_leaderboard'); if (error) throw error; return data || []; };
   const mountAnnText = () => { annNewText = ''; if ($('annFromIn')) $('annFromIn').value = myFirstName(); $('annTextWrap').replaceChildren(richField('Message', '', v => { annNewText = v; }, { rows: 4 })); };
   mountAnnText();
@@ -1674,7 +1695,7 @@
 
   async function loadPeople() {
     if (!supervisor || !db) return;
-    loadStartPw();
+    loadStartPw(); loadGameLevels();
     const { data: rows, error } = await db.from('ace_staff').select('user_id,email,name,role,must_change_password').order('name');
     if (error) { peopleStatus(/schema cache|does not exist/i.test(error.message) ? 'The portal’s database setup hasn’t been run yet (see README.md).' : 'Could not load people: ' + error.message); return; }
     peopleStatus('');
