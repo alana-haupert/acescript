@@ -67,6 +67,22 @@
       R(x + 2, y + 8, 4, 2, '#3b3b3b'); R(x + 39, y + 6, 2, 2, '#fff');
     } }
   ];
+  // The starting point: the ACE call center, where every run begins.
+  function drawCallCenter(x) {
+    const top = GROUND - 112;
+    R(x, top + 14, 170, 98, '#a8563d');                       // brick building
+    for (let r = 0; r < 12; r++) R(x, top + 18 + r * 8, 170, 1, '#97492f');   // brick lines
+    R(x - 6, top + 8, 182, 8, '#6d3a28');                    // roof edge
+    R(x + 24, top - 6, 122, 18, USU); R(x + 26, top - 4, 118, 14, USU);       // sign
+    ctx.fillStyle = '#fff'; ctx.font = '800 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('ACE CALL CENTER', x + 85, top + 6);
+    for (let i = 0; i < 4; i++) { R(x + 14 + i * 40, top + 26, 24, 22, '#cfe8f5'); R(x + 25 + i * 40, top + 26, 2, 22, '#fff'); }  // windows
+    R(x + 14, top + 60, 24, 22, '#cfe8f5'); R(x + 132, top + 60, 24, 22, '#cfe8f5');
+    R(x + 58, top + 56, 54, 8, ACCENT);                       // awning
+    R(x + 66, top + 64, 38, 48, '#3d2a1e'); R(x + 84, top + 64, 2, 48, '#2a1c13');   // doors
+    R(x + 80, top + 86, 2, 4, '#e0c070'); R(x + 88, top + 86, 2, 4, '#e0c070');
+    R(x + 56, GROUND - 4, 58, 4, '#9aa5ae');                 // step
+  }
   const GULL = { name: 'Seagull', w: 30, h: 16, draw(x, y, f) {
     R(x + 8, y + 7, 16, 6, '#fff'); R(x + 22, y + 5, 7, 6, '#fff'); R(x + 28, y + 8, 4, 2, '#f0b44d'); R(x + 25, y + 6, 2, 2, '#193043');
     R(x + 2, y + 9, 6, 3, '#c9d2da');
@@ -76,8 +92,8 @@
   /* ---------- Game state ---------- */
   function reset() {
     speed = 5; dist = 0; t = 0; over = false;
-    player = { x: 60, y: GROUND - 44, vy: 0, duck: false, onGround: true };
-    obstacles = []; spawnIn = 60;
+    player = { x: 66, y: GROUND - 44, vy: 0, duck: false, onGround: true };
+    obstacles = []; spawnIn = 90;   // a clear stretch while leaving the call center
     clouds = [0, 1, 2, 3].map(i => ({ x: i * 200 + 60, y: 20 + (i % 2) * 22 }));
     hills = [0, 1, 2].map(i => ({ x: i * 320 }));
   }
@@ -138,6 +154,8 @@
     R(0, GROUND, W, 2, '#5b6f80'); R(0, GROUND + 2, W, H - GROUND - 2, '#7fb069');
     for (let i = 0; i < 24; i++) R(((i * 37 - dist * 1) % W + W) % W, GROUND + 8 + (i % 3) * 7, 6, 2, '#6a9a58');
     const f = Math.floor(t / 6) % 2;
+    const cx = 2 - dist;
+    if (cx > -200) drawCallCenter(cx);
     obstacles.forEach(o => o.kind.draw(o.x, o.y, f));
     const ducking = player.duck && player.onGround;
     drawCaller(player.x, player.y, ducking, player.onGround && started && !over ? f : 1);
@@ -145,7 +163,7 @@
     ctx.fillStyle = BLUE; ctx.font = '700 14px system-ui, sans-serif'; ctx.textAlign = 'right';
     ctx.fillText('Best ' + String(best).padStart(5, '0') + '   Score ' + String(Math.floor(dist / 10)).padStart(5, '0'), W - 12, 22);
     ctx.textAlign = 'center';
-    if (!started) { ctx.font = '700 18px system-ui, sans-serif'; ctx.fillText('Aggie Dash: press Space or tap to start', W / 2, 92); }
+    if (!started) { ctx.font = '700 18px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.fillText('Your shift starts at the ACE call center.', 200, 92); ctx.font = '600 15px system-ui, sans-serif'; ctx.fillText('Press Space or tap to head out!', 200, 116); }
     if (over) { ctx.font = '800 22px system-ui, sans-serif'; ctx.fillText('CALL DROPPED', W / 2, 88); }
   }
 
