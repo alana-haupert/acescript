@@ -418,6 +418,7 @@
           if (r && r.status === 'calledoff' && !off) return { cls: 'calledoff', tag: 'Called off', title: person + ' called off' + (r.note ? ': ' + r.note : '') };
           if (off) return { cls: 'off', tag: 'Time off', title: person + ' had approved time off' };
           if (r && r.status === 'late') return { cls: 'late', tag: r.minutes ? 'Late ' + r.minutes + 'm' : 'Late', title: person + ' came in late' };
+          if (r && r.status === 'present') return { cls: 'present', tag: '✓ Here', title: person + ' came to this shift' };
           return null;
         }
       };
