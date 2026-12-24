@@ -343,6 +343,7 @@ html[data-theme=dark] .contactEditRow{border:1px solid #354854}
 html[data-theme=dark] .guideToc strong{color:#63d3ff}
 html[data-theme=dark] .guideToc a{color:var(--ink)}
 html[data-theme=dark] .guideToc a:hover{background:#112a3b}
+html[data-theme=dark] .contactDets{border-top:1px solid #354854}
 
 /* Hand-tuned dark mode */
 html[data-theme=dark]{color-scheme:dark;--bg:#0e1923;--ink:#dde7ef;--muted:#9db0bf;--navy:#e6eef5;--blue:#cfe0ee}

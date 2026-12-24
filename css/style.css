@@ -747,3 +747,6 @@ body{min-height:100vh;display:flex;flex-direction:column}body>*{width:100%}body>
 .guideBody h2{font-size:22px;margin:0 0 8px}.guideBody h3{font-size:16px;margin:16px 0 4px}
 .guideBody p,.guideBody li{line-height:1.6}.guideBody li{margin:5px 0}
 @media(max-width:760px){.guideGrid{grid-template-columns:1fr}.guideToc{position:static}}
+.contactDets{border-top:1px solid #dce4e9;margin-top:10px;padding-top:4px}.contactDets .hint{margin:0 0 4px;font-size:13px}
+.contactDet{display:grid;grid-template-columns:1fr 1.4fr auto;gap:10px;align-items:end;margin-bottom:6px}.contactDet label{margin-top:6px}
+@media(max-width:760px){.contactDet{grid-template-columns:1fr auto}.contactDet>div:first-child{grid-column:1/-1}}

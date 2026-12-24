@@ -13,7 +13,7 @@
   const ROLE_NAMES = { caller: 'Caller', lead: 'Lead', supervisor: 'Supervisor' };
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links', 'contact'];
-  const CONTACT_DEFAULT = { intro: 'Questions about your schedule, a shift or the portal? Here’s who to reach.', contacts: [{ name: 'ACE Call Center', role: 'Call center phone line', email: '', phone: '(435) 797-0863', hours: '', note: '' }] };
+  const CONTACT_DEFAULT = { intro: 'Questions about your schedule, a shift or the portal? Here’s who to reach.', contacts: [{ name: 'ACE Call Center', role: 'Call center phone line', details: [{ label: 'Phone', value: '(435) 797-0863' }], note: '' }] };
   const LINKS_DEFAULT = [
     { id: 'absorb', group: 'Training sites', title: 'Learn Blue (USU Absorb)', url: 'https://usu.myabsorb.com/#/dashboard', desc: 'USU’s training system: your assigned courses and progress.' },
     { id: 'callermax', group: 'Training sites', title: 'CallerMax Learning', url: 'https://learning.callermax.com/', desc: 'Online training courses for callers.' }
@@ -195,7 +195,10 @@
     }
     if (key === 'contact') {
       const src = Array.isArray(d.contacts) ? d : CONTACT_DEFAULT;
-      return { intro: typeof src.intro === 'string' ? src.intro : CONTACT_DEFAULT.intro, contacts: src.contacts.filter(isObj).map(c => ({ name: c.name || '', role: c.role || '', email: c.email || '', phone: c.phone || '', hours: c.hours || '', note: c.note || '' })) };
+      return { intro: typeof src.intro === 'string' ? src.intro : CONTACT_DEFAULT.intro, contacts: src.contacts.filter(isObj).map(c => ({ name: c.name || '', role: c.role || '', note: c.note || '',
+        // Each contact has any number of labelled details (Office phone, Personal email…). Older data had fixed fields.
+        details: Array.isArray(c.details) ? c.details.filter(isObj).map(x => ({ label: x.label || '', value: x.value || '' }))
+          : [['Email', c.email], ['Phone', c.phone], ['Hours', c.hours]].filter(([, v]) => v).map(([label, value]) => ({ label, value })) })) };
     }
     // Announcements: a list of posts. (Older data held a single "text" message.)
     let items = (Array.isArray(d.items) ? d.items : []).filter(isObj).map(a => ({
@@ -235,7 +238,7 @@
 
   function validate(key, d) {
     const out = [];
-    if (key === 'contact') d.contacts.forEach((c, i) => { if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) out.push((c.name || 'Contact ' + (i + 1)) + ': the email address doesn’t look right.'); });
+    if (key === 'contact') d.contacts.forEach((c, i) => c.details.forEach(x => { if (/email/i.test(x.label) && x.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.value)) out.push((c.name || 'Contact ' + (i + 1)) + ': “' + x.value + '” doesn’t look like an email address.'); }));
     if (key === 'planned_giving' && d.siteUrl && !/^https:\/\/\S+$/.test(d.siteUrl)) out.push('The website link must start with https://.');
     if (key === 'schedule') {
       const check = (days, where) => days.forEach(day => day.sessions.forEach(s => {
@@ -1810,15 +1813,19 @@
   function renderContact() {
     const d = data('contact');
     $('contactIntro').textContent = d.intro;
-    const cards = d.contacts.filter(c => c.name || c.email || c.phone).map(c => {
+    const cards = d.contacts.filter(c => c.name || c.details.some(x => x.value)).map(c => {
       const card = el('div', 'card contactCard');
       card.append(el('h2', null, c.name || 'Contact'));
       if (c.role) card.append(el('p', 'contactRole', c.role));
       const rows = el('dl', 'contactRows');
       const row = (label, node) => { rows.append(el('dt', null, label)); const dd = el('dd'); dd.append(node); rows.append(dd); };
-      if (c.email) { const a = el('a', null, c.email); a.href = 'mailto:' + c.email; row('Email', a); }
-      if (c.phone) { const a = el('a', null, c.phone); a.href = 'tel:' + c.phone.replace(/[^\d+]/g, ''); row('Phone', a); }
-      if (c.hours) row('Hours', document.createTextNode(c.hours));
+      c.details.filter(x => x.value).forEach(x => {
+        const v = x.value.trim();
+        let node = document.createTextNode(v);
+        if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { node = el('a', null, v); node.href = 'mailto:' + v; }
+        else if (/^[\d\s()+.-]{7,}$/.test(v) && v.replace(/\D/g, '').length >= 7) { node = el('a', null, v); node.href = 'tel:' + v.replace(/[^\d+]/g, ''); }
+        row(x.label || 'Contact', node);
+      });
       if (rows.children.length) card.append(rows);
       if (c.note) card.append(el('p', 'prose', c.note));
       return card;
@@ -1836,8 +1843,19 @@
     list.append(el('h3', null, 'People and Offices'), el('p', 'hint', 'Each one shows as a card. Leave a field blank to hide it.'));
     d.contacts.forEach((c, i) => {
       const row = el('div', 'listEdit contactEditRow');
-      [['name', 'Name', 'text', 'e.g., ACE Call Center'], ['role', 'Role or title', 'text', 'e.g., ACE Manager'], ['email', 'Email', 'email', ''], ['phone', 'Phone', 'tel', ''], ['hours', 'Office hours', 'text', 'e.g., Mon–Thu 9am–5pm']]
-        .forEach(([k, label, type, ph]) => row.append(field(label, type, c[k], v => { c[k] = v.trim(); dirtyNow(); }, { placeholder: ph })));
+      [['name', 'Name', 'e.g., ACE Call Center'], ['role', 'Role or title', 'e.g., ACE Manager']]
+        .forEach(([k, label, ph]) => row.append(field(label, 'text', c[k], v => { c[k] = v.trim(); dirtyNow(); }, { placeholder: ph })));
+      const dets = el('div', 'wideField contactDets');
+      dets.append(el('strong', 'sub', 'Contact details'), el('p', 'hint', 'Emails and phone numbers become clickable.'));
+      c.details.forEach((x, j) => {
+        const line = el('div', 'contactDet');
+        line.append(field('Label', 'text', x.label, v => { x.label = v.trim(); dirtyNow(); }, { placeholder: 'e.g., Office phone' }),
+          field('Value', 'text', x.value, v => { x.value = v.trim(); dirtyNow(); }, { placeholder: 'e.g., (435) 797-0000' }),
+          smallBtn('✕', 'danger', () => { c.details.splice(j, 1); redraw(); }, 'Remove detail ' + (j + 1)));
+        dets.append(line);
+      });
+      dets.append(smallBtn('+ Add a detail', '', () => { c.details.push({ label: '', value: '' }); redraw(); }));
+      row.append(dets);
       row.append(field('Note', 'textarea', c.note, v => { c.note = v; dirtyNow(); }, { rows: 2, cls: 'wideField' }));
       const tools = el('div', 'btnRow');
       if (i > 0) tools.append(smallBtn('↑ Move up', '', () => { d.contacts.splice(i - 1, 0, d.contacts.splice(i, 1)[0]); redraw(); }));
@@ -1845,7 +1863,7 @@
       row.append(tools);
       list.append(row);
     });
-    list.append(smallBtn('+ Add a contact', '', () => { d.contacts.push({ name: '', role: '', email: '', phone: '', hours: '', note: '' }); redraw(); }));
+    list.append(smallBtn('+ Add a contact', '', () => { d.contacts.push({ name: '', role: '', details: [{ label: 'Email', value: '' }, { label: 'Phone', value: '' }], note: '' }); redraw(); }));
     $('contactEdit').replaceChildren(intro, list);
   }
 
