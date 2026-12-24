@@ -258,7 +258,7 @@ $('adminAsk').onchange = () => {
 
 
 // Supervisor tools sections. "Call scripts" holds the script editor; the others are one panel each.
-const SECTIONS = { scripts: null, schedule: 'tabSched', campaigns: 'tabCamp', planned: 'tabPG', announcement: 'tabHome', training: 'tabLinks', reports: 'tabReports', hours: 'tabHours', attendance: 'tabAttend', notes: 'tabNotes', timeoff: 'tabTimeOff', people: 'tabPeople' };
+const SECTIONS = { scripts: null, schedule: 'tabSched', campaigns: 'tabCamp', planned: 'tabPG', announcement: 'tabHome', training: 'tabLinks', reports: 'tabReports', hours: 'tabHours', attendance: 'tabAttend', notes: 'tabNotes', timeoff: 'tabTimeOff', people: 'tabPeople', contact: 'tabContact' };
 let section = 'scripts';
 function showSection(sec) {
   section = sec in SECTIONS ? sec : section;
@@ -659,16 +659,17 @@ window.aceSyncScriptCampaigns = async (names, renames = []) => {
 
 /* ---------- Routing & startup ---------- */
 // Pages, by the first part of the address after #. Everything needs sign-in (js/portal.js sets aceUser).
-const VIEWS = { home: 'homeView', call: 'callView', schedule: 'scheduleView', campaigns: 'campaignsView', supervisor: 'adminView', 'planned-giving': 'givingView', training: 'linksView', report: 'reportView', notes: 'notesView', timeoff: 'timeoffView' };
+const VIEWS = { home: 'homeView', call: 'callView', schedule: 'scheduleView', campaigns: 'campaignsView', supervisor: 'adminView', 'planned-giving': 'givingView', training: 'linksView', report: 'reportView', notes: 'notesView', timeoff: 'timeoffView', contact: 'contactView', guide: 'guideView' };
 const markCurrent = (id, on) => on ? $(id).setAttribute('aria-current', 'page') : $(id).removeAttribute('aria-current');
-const NAV = { home: 'navHome', call: 'navCall', schedule: 'navSched', campaigns: 'navCamp', training: 'navLinks', report: 'navReport', notes: 'navNotes', timeoff: 'navTimeOff', supervisor: 'navSup' };
+const NAV = { home: 'navHome', call: 'navCall', schedule: 'navSched', campaigns: 'navCamp', training: 'navLinks', report: 'navReport', notes: 'footNotes', contact: 'footContact', guide: 'footGuide', timeoff: 'navTimeOff', supervisor: 'navSup' };
 function route() {
   const signedIn = !!window.aceUser;
   let [key, sub] = location.hash.slice(1).split('/');
-  if (!VIEWS[key] || (key === 'supervisor' && !supervisor)) key = 'home';
+  if (!VIEWS[key] || ((key === 'supervisor' || key === 'guide') && !supervisor)) key = 'home';
   if (key === 'report' && !['lead', 'supervisor'].includes(window.aceUser?.role)) key = 'home';
   $('authView').hidden = signedIn;
   $('headRight').hidden = !signedIn;
+  $('siteFoot').hidden = !signedIn;
   for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = !signedIn || k !== key;
   document.querySelector('.footer').hidden = !signedIn || key !== 'call';
   for (const [k, id] of Object.entries(NAV)) markCurrent(id, signedIn && k === key);
@@ -680,7 +681,8 @@ function route() {
   markCurrent('pgTabInfo', key === 'planned-giving' && !cues);
   markCurrent('pgTabCues', cues);
   if (window.onRoute) window.onRoute(key);   // js/portal.js
-  window.scrollTo(0, 0);
+  const target = key === 'guide' && sub && document.getElementById('g-' + sub);
+  if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

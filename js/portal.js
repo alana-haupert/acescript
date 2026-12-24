@@ -12,7 +12,8 @@
   const FOUNDERS = ['alana.haupert@usu.edu', 'jonathan.young@usu.edu'];
   const ROLE_NAMES = { caller: 'Caller', lead: 'Lead', supervisor: 'Supervisor' };
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links'];
+  const KEYS = ['schedule', 'campaigns', 'announcement', 'planned_giving', 'links', 'contact'];
+  const CONTACT_DEFAULT = { intro: 'Questions about your schedule, a shift or the portal? Here’s who to reach.', contacts: [{ name: 'ACE Call Center', role: 'Call center phone line', email: '', phone: '(435) 797-0863', hours: '', note: '' }] };
   const LINKS_DEFAULT = [
     { id: 'absorb', group: 'Training sites', title: 'Learn Blue (USU Absorb)', url: 'https://usu.myabsorb.com/#/dashboard', desc: 'USU’s training system: your assigned courses and progress.' },
     { id: 'callermax', group: 'Training sites', title: 'CallerMax Learning', url: 'https://learning.callermax.com/', desc: 'Online training courses for callers.' }
@@ -192,6 +193,10 @@
         links: src.filter(isObj).map(l => ({ id: l.id || newId(), group: l.group || '', title: l.title || '', url: l.url || '', desc: l.desc || '' }))
       };
     }
+    if (key === 'contact') {
+      const src = Array.isArray(d.contacts) ? d : CONTACT_DEFAULT;
+      return { intro: typeof src.intro === 'string' ? src.intro : CONTACT_DEFAULT.intro, contacts: src.contacts.filter(isObj).map(c => ({ name: c.name || '', role: c.role || '', email: c.email || '', phone: c.phone || '', hours: c.hours || '', note: c.note || '' })) };
+    }
     // Announcements: a list of posts. (Older data held a single "text" message.)
     let items = (Array.isArray(d.items) ? d.items : []).filter(isObj).map(a => ({
       id: a.id || newId(), title: a.title || '', text: a.text || '', from: a.from || '', posted: a.posted || '', until: a.until || '', pinned: !!a.pinned
@@ -230,6 +235,7 @@
 
   function validate(key, d) {
     const out = [];
+    if (key === 'contact') d.contacts.forEach((c, i) => { if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) out.push((c.name || 'Contact ' + (i + 1)) + ': the email address doesn’t look right.'); });
     if (key === 'planned_giving' && d.siteUrl && !/^https:\/\/\S+$/.test(d.siteUrl)) out.push('The website link must start with https://.');
     if (key === 'schedule') {
       const check = (days, where) => days.forEach(day => day.sessions.forEach(s => {
@@ -1800,6 +1806,59 @@
     }));
   }
 
+  /* ---------- Contact information (page + supervisor editor) ---------- */
+  function renderContact() {
+    const d = data('contact');
+    $('contactIntro').textContent = d.intro;
+    const cards = d.contacts.filter(c => c.name || c.email || c.phone).map(c => {
+      const card = el('div', 'card contactCard');
+      card.append(el('h2', null, c.name || 'Contact'));
+      if (c.role) card.append(el('p', 'contactRole', c.role));
+      const rows = el('dl', 'contactRows');
+      const row = (label, node) => { rows.append(el('dt', null, label)); const dd = el('dd'); dd.append(node); rows.append(dd); };
+      if (c.email) { const a = el('a', null, c.email); a.href = 'mailto:' + c.email; row('Email', a); }
+      if (c.phone) { const a = el('a', null, c.phone); a.href = 'tel:' + c.phone.replace(/[^\d+]/g, ''); row('Phone', a); }
+      if (c.hours) row('Hours', document.createTextNode(c.hours));
+      if (rows.children.length) card.append(rows);
+      if (c.note) card.append(el('p', 'prose', c.note));
+      return card;
+    });
+    $('contactList').replaceChildren(...(cards.length ? cards : [el('p', 'emptyNote card', 'No contact information has been added yet.')]));
+  }
+
+  function renderContactEditor() {
+    const d = drafts.contact; if (!d) return;
+    const dirtyNow = () => markDirtyKey('contact');
+    const redraw = () => { dirtyNow(); renderContactEditor(); };
+    const intro = el('div', 'card');
+    intro.append(el('h3', null, 'Page Introduction'), field('Text at the top of the page', 'textarea', d.intro, v => { d.intro = v; dirtyNow(); }, { rows: 2 }));
+    const list = el('div', 'card');
+    list.append(el('h3', null, 'People and Offices'), el('p', 'hint', 'Each one shows as a card. Leave a field blank to hide it.'));
+    d.contacts.forEach((c, i) => {
+      const row = el('div', 'listEdit contactEditRow');
+      [['name', 'Name', 'text', 'e.g., ACE Call Center'], ['role', 'Role or title', 'text', 'e.g., ACE Manager'], ['email', 'Email', 'email', ''], ['phone', 'Phone', 'tel', ''], ['hours', 'Office hours', 'text', 'e.g., Mon–Thu 9am–5pm']]
+        .forEach(([k, label, type, ph]) => row.append(field(label, type, c[k], v => { c[k] = v.trim(); dirtyNow(); }, { placeholder: ph })));
+      row.append(field('Note', 'textarea', c.note, v => { c.note = v; dirtyNow(); }, { rows: 2, cls: 'wideField' }));
+      const tools = el('div', 'btnRow');
+      if (i > 0) tools.append(smallBtn('↑ Move up', '', () => { d.contacts.splice(i - 1, 0, d.contacts.splice(i, 1)[0]); redraw(); }));
+      tools.append(smallBtn('✕ Remove', 'danger', () => { d.contacts.splice(i, 1); redraw(); }));
+      row.append(tools);
+      list.append(row);
+    });
+    list.append(smallBtn('+ Add a contact', '', () => { d.contacts.push({ name: '', role: '', email: '', phone: '', hours: '', note: '' }); redraw(); }));
+    $('contactEdit').replaceChildren(intro, list);
+  }
+
+  /* ---------- Dark mode (remembered on this device) ---------- */
+  function setTheme(dark) {
+    if (dark) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+    try { localStorage.setItem('aceTheme', dark ? 'dark' : 'light'); } catch (e) { /* private mode */ }
+    $('themeToggle').setAttribute('aria-pressed', dark);
+    $('themeToggle').textContent = dark ? '☀️ Light Mode' : '🌙 Dark Mode';
+  }
+  setTheme(document.documentElement.dataset.theme === 'dark');
+  $('themeToggle').onclick = () => setTheme(document.documentElement.dataset.theme !== 'dark');
+
   function renderLinksEditor() {
     const d = drafts.links; if (!d) return;
     const dirtyNow = () => markDirtyKey('links');
@@ -1911,6 +1970,7 @@
     renderPlannedEditor();
     renderAnnouncementEditor();
     renderLinksEditor();
+    renderContactEditor();
   }
 
   function renderAll() {
@@ -1920,6 +1980,7 @@
     renderCampaigns();
     renderPlanned();
     renderLinks();
+    renderContact();
     if (!$('reportView').hidden) renderReportPage();
     // Don't redraw an editor someone is typing in.
     if (supervisor) {
@@ -1928,6 +1989,7 @@
       if (!dirtyKeys.has('announcement')) renderAnnouncementEditor();
       if (!dirtyKeys.has('planned_giving')) renderPlannedEditor();
       if (!dirtyKeys.has('links')) renderLinksEditor();
+      if (!dirtyKeys.has('contact')) renderContactEditor();
     }
   }
 

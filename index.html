@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261227d">
+<link rel="stylesheet" href="css/style.css?v=20261227f">
+<link rel="stylesheet" href="css/dark.css?v=20261227f">
+<script>try{if(localStorage.getItem("aceTheme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
 <header>
@@ -14,8 +16,7 @@
     <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>Caller Portal</small></span>
   </a>
   <div class="headRight" id="headRight" hidden>
-    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling Guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift Report</a><a href="#notes" id="navNotes">Notes</a><a href="#timeoff" id="navTimeOff">Time Off/Availability <span class="navBadge" id="toNavBadge" hidden></span></a><a href="#supervisor" id="navSup" hidden>Supervisor Tools</a></nav>
-    <div class="who"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign out</button></div>
+    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling Guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift Report</a><a href="#timeoff" id="navTimeOff">Time Off/Availability <span class="navBadge" id="toNavBadge" hidden></span></a><a href="#supervisor" id="navSup" hidden>Supervisor Tools</a></nav>
   </div>
 </header>
 
@@ -306,6 +307,175 @@
   </div>
 </section>
 
+<section id="contactView" class="sitePage" hidden aria-labelledby="contactTitle">
+  <div class="adminHead">
+    <div>
+      <div class="eyebrow">ACE Portal</div>
+      <h1 id="contactTitle">Contact Information</h1>
+      <p class="hint" id="contactIntro"></p>
+    </div>
+    <a class="control supOnly editLink" href="#supervisor/contact" hidden>Edit this page →</a>
+  </div>
+  <div class="contactGrid" id="contactList"></div>
+  <div class="card contactNoteCard">
+    <h2>Have a Question or Concern?</h2>
+    <p class="hint">You can also send a private note to the supervisors.</p>
+    <a class="control primary" href="#notes">Send a Note →</a>
+  </div>
+</section>
+
+<section id="guideView" class="sitePage guidePage" hidden aria-labelledby="guideTitle">
+  <div class="adminHead">
+    <div>
+      <div class="eyebrow">For Supervisors</div>
+      <h1 id="guideTitle">Supervisor Guide</h1>
+      <p class="hint">How to run the ACE Caller Portal: what each tool does and how to keep the site up to date without any code. Only supervisors can see this page.</p>
+    </div>
+    <a class="control" href="#supervisor">Open Supervisor Tools →</a>
+  </div>
+  <div class="guideGrid">
+    <nav class="card guideToc" aria-label="Guide sections">
+      <strong>On This Page</strong>
+      <a href="#guide/basics">The Basics</a>
+      <a href="#guide/home">Your Home Page</a>
+      <a href="#guide/scripts">Call Scripts</a>
+      <a href="#guide/schedule">Schedule</a>
+      <a href="#guide/campaigns">Campaign Information</a>
+      <a href="#guide/content">Planned Giving, Announcements &amp; Training</a>
+      <a href="#guide/reports">Shift Reports, Hours &amp; Attendance</a>
+      <a href="#guide/timeoff">Time Off &amp; Availability</a>
+      <a href="#guide/notes">Notes</a>
+      <a href="#guide/people">People &amp; Accounts</a>
+      <a href="#guide/contact">Contact Information</a>
+      <a href="#guide/extras">Dark Mode &amp; the Secret Game</a>
+      <a href="#guide/tips">Tips &amp; Troubleshooting</a>
+    </nav>
+    <div class="guideBody">
+      <article class="card" id="g-basics">
+        <h2>The Basics</h2>
+        <p>Everything you change happens in <strong>Supervisor Tools</strong> (top menu). Pick a section button, make your changes, then publish.</p>
+        <ul>
+          <li><strong>Drafts first, then publish.</strong> Most editors keep your changes as a draft until you click the section's <em>Publish</em> button. Until then, nobody else sees them. <em>Discard changes</em> throws the draft away.</li>
+          <li><strong>Unsaved changes are protected.</strong> If you try to leave a page with an unpublished draft, the browser warns you.</li>
+          <li><strong>Two supervisors at once.</strong> If someone else published the same section after you opened it, your publish is stopped so you don't overwrite their work. Copy anything you need, discard, and make the change again.</li>
+          <li><strong>Who sees what.</strong> Callers see the calling guide, schedule, campaigns, training, notes and time off. Leads also see the shift report and attendance marks on the schedule. Supervisors see everything, including Supervisor Tools and this guide.</li>
+          <li><strong>Edit links.</strong> Many pages show an <em>Edit this page →</em> button for supervisors that jumps straight to the right editor.</li>
+        </ul>
+      </article>
+
+      <article class="card" id="g-home">
+        <h2>Your Home Page</h2>
+        <p>The blue box greets you and lists anything waiting for you: time off requests, availability changes, unwanted shift flags, unread shift reports and new notes. The button under <em>Start Calling</em> takes you to whichever needs attention first. When there's nothing, it says so.</p>
+        <p>Announcements you post show below the greeting for everyone.</p>
+      </article>
+
+      <article class="card" id="g-scripts">
+        <h2>Call Scripts</h2>
+        <p>The calling guide callers use is built from campaigns, first asks ("scripts") and the steps of a call.</p>
+        <h3>Add a Script</h3>
+        <ol>
+          <li>Open <strong>Supervisor Tools → Call Scripts</strong> and click <strong>+ Add a Script</strong>.</li>
+          <li>Pick the campaign, or choose <em>＋ New campaign…</em> and type its name.</li>
+          <li>Give the script the name callers will pick (e.g. "Huntsman School") and paste the approved first ask.</li>
+          <li>Click <strong>Publish script</strong>. Callers can use it right away.</li>
+        </ol>
+        <p>A new campaign made here is also added to Campaign Information, and a campaign you add in Campaign Information gets a script campaign automatically when you publish.</p>
+        <h3>Edit Any Step of the Call</h3>
+        <p>The list on the left shows every step in the order a call reaches it. Click a step to edit its heading, what the caller says, and the response buttons (each button's label and the step it opens). Use <em>↑ ↓</em> to reorder buttons, <em>Open step</em> to jump to where a button leads, and <em>＋ New step…</em> in a button's menu to create a new step. The <em>Insert</em> buttons add the caller's name, class rank, or the contact's name, which fill in automatically during a call.</p>
+        <h3>Choose Who the Change Applies To</h3>
+        <ul>
+          <li><strong>Every first ask in this campaign</strong>: the usual choice.</li>
+          <li><strong>Every script in every campaign (general script)</strong>: changes the overall make-up of the call everywhere. New campaigns start from it. This replaces any campaign-specific version of that step.</li>
+          <li><strong>Only this first ask</strong>: a one-off change for a single script.</li>
+        </ul>
+        <p>Then click <strong>Publish this step</strong>. <em>Restore original wording &amp; buttons</em> puts a step back to the built-in version. A first ask's own wording always belongs to that script only.</p>
+        <p>Under <em>First Asks &amp; Backup</em> you can add another first ask, download a backup file of every script, or restore the built-in script.</p>
+      </article>
+
+      <article class="card" id="g-schedule">
+        <h2>Schedule</h2>
+        <ul>
+          <li><strong>Weekly schedule:</strong> each day has shifts (label, time, lead, callers). The usual week repeats unless you set a specific week.</li>
+          <li><strong>Weeks in advance:</strong> pick a future week to plan it on its own. Planned weeks replace the usual week only for those dates.</li>
+          <li><strong>Drag and drop:</strong> drag names from the People bar onto a shift's Lead or Callers box, between shifts, or back to the bar to remove them. On a phone, use the <em>Add</em> menus.</li>
+          <li><strong>Warnings you can override:</strong> you're warned when someone has approved time off, didn't list that shift as available, flagged it as unwanted, or the shift is full (6 people including the lead). Click OK to schedule them anyway.</li>
+          <li><strong>Colors while dragging:</strong> green = available, yellow = check first, red = conflict.</li>
+          <li><strong>Printing:</strong> the Schedule page has a landscape print option with color choices.</li>
+        </ul>
+        <p>Leads and supervisors see attendance marks on past shifts (on time, late, called off, no-show) once shift reports come in. Callers don't.</p>
+      </article>
+
+      <article class="card" id="g-campaigns">
+        <h2>Campaign Information</h2>
+        <p>Click <strong>+ Add campaign</strong> (it opens at the top), fill in the name, dates, goals, overview, audience, funds with talking points, and links. Text boxes support bold, colors, sizes and bullet lists. Click <strong>Publish information</strong>. Published campaigns are sorted by date, with undated ones last. The Campaigns page also shows a calendar.</p>
+      </article>
+
+      <article class="card" id="g-content">
+        <h2>Planned Giving, Announcements &amp; Training</h2>
+        <ul>
+          <li><strong>Planned Giving:</strong> edit the basics page, gift types, do's and don'ts, and the "what you hear / what to say" cues. Publish when done.</li>
+          <li><strong>Announcements:</strong> post a title, message and who it's from. Pinned posts stay on top, and posts can end on a date you choose.</li>
+          <li><strong>Training:</strong> edit the numbered steps (step 3 opens the training binder PDF) and the list of training sites.</li>
+        </ul>
+      </article>
+
+      <article class="card" id="g-reports">
+        <h2>Shift Reports, Hours &amp; Attendance</h2>
+        <ul>
+          <li><strong>Shift Reports:</strong> leads send one per shift with who was on time, late, called off (with a reason) or a no-show, plus notes. New reports are marked <em>New</em>. Use <em>Mark as read</em> or <em>✓ Mark all as read</em>. Reports are grouped by week, then by month and year as they build up.</li>
+          <li><strong>Weekly Hours:</strong> hours worked compared with hours scheduled, from the shift reports. Download as a spreadsheet (CSV).</li>
+          <li><strong>Attendance:</strong> absences and late arrivals per person over time.</li>
+        </ul>
+      </article>
+
+      <article class="card" id="g-timeoff">
+        <h2>Time Off &amp; Availability</h2>
+        <ul>
+          <li><strong>Time off requests:</strong> approve or deny each one (you can add a reply). The caller sees your decision on their home page.</li>
+          <li><strong>Availability changes:</strong> when a caller updates their availability, it waits for your approval. <em>Approve</em> makes it their current availability. <em>Not approved</em> asks for a short note.</li>
+          <li><strong>Unwanted shift flags:</strong> callers can click their name on the Schedule to flag a repeating shift they'd rather not work. Mark each one handled once you've dealt with it.</li>
+        </ul>
+      </article>
+
+      <article class="card" id="g-notes">
+        <h2>Notes</h2>
+        <p>Callers and leads can send you a private note from <strong>Send a Note</strong> in the footer. Read them in <strong>Supervisor Tools → Notes</strong>. Each note shows who sent it and their role. Mark notes read or delete them. The sender can see whether you've read it.</p>
+      </article>
+
+      <article class="card" id="g-people">
+        <h2>People &amp; Accounts</h2>
+        <ul>
+          <li><strong>Add a person</strong> with their USU email and role (caller, lead or supervisor). New accounts use the shared starting password and must choose their own the first time they sign in.</li>
+          <li><strong>Change a role</strong> or remove access from the list of everyone with access.</li>
+          <li><strong>Secret game levels:</strong> choose how many Aggie Dash levels callers and leads can play. Supervisors can always play every level.</li>
+        </ul>
+      </article>
+
+      <article class="card" id="g-contact">
+        <h2>Contact Information</h2>
+        <p>The <strong>Contact Information</strong> page (footer link) lists who callers can reach and how. Edit it in <strong>Supervisor Tools → Contact Information</strong>: add a person or office with their role, email, phone, office hours and a note, then publish. Only add contact details people have agreed to share with the whole team.</p>
+      </article>
+
+      <article class="card" id="g-extras">
+        <h2>Dark Mode &amp; the Secret Game</h2>
+        <p><strong>Dark mode:</strong> anyone can switch it on with the <em>Dark Mode</em> button in the footer. The choice is remembered on that device.</p>
+        <p><strong>Aggie Dash:</strong> the hidden game. Callers get three tries a day and only the levels you've released. Release a new level each month in People → Secret game levels.</p>
+      </article>
+
+      <article class="card" id="g-tips">
+        <h2>Tips &amp; Troubleshooting</h2>
+        <ul>
+          <li><strong>"Not published: another supervisor changed this…"</strong> Discard, reload, and redo your change.</li>
+          <li><strong>A caller doesn't see a change:</strong> make sure you clicked Publish. Callers mid-call get new scripts when they start their next call. Reloading the page always shows the latest.</li>
+          <li><strong>Someone forgot their password:</strong> use People to reset them to the starting password.</li>
+          <li><strong>Backups:</strong> download a script backup from Call Scripts → First Asks &amp; Backup now and then.</li>
+          <li><strong>Privacy:</strong> never enter card numbers or payment details anywhere in the portal.</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
 <section id="adminView" class="admin adminPage" hidden aria-labelledby="adminTitle">
   <div class="adminHead">
     <div>
@@ -330,6 +500,8 @@
       <a class="secBtn" href="#supervisor/notes" data-sec="notes"><strong>Notes <span class="repBadge" id="noteBadge" hidden></span></strong><span>Notes callers and leads send you</span></a>
       <a class="secBtn" href="#supervisor/timeoff" data-sec="timeoff"><strong>Time Off &amp; Availability <span class="repBadge" id="toBadge" hidden></span></strong><span>Approve requests, see who can work when</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles, starting password and game levels</span></a>
+      <a class="secBtn" href="#supervisor/contact" data-sec="contact"><strong>Contact Information</strong><span>Who callers can reach and how</span></a>
+      <a class="secBtn" href="#guide"><strong>Supervisor Guide</strong><span>How to use every tool on this site</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
       <p><strong>Unpublished draft.</strong> You have changes callers can't see yet. Shared scripts won't auto-refresh on this page until you publish or discard.</p>
@@ -607,6 +779,21 @@
       </div>
     </div>
 
+    <div class="secPanel" id="tabContact" hidden>
+      <div class="card">
+        <h2>Contact Information</h2>
+        <p class="hint">Who callers and leads can reach, shown on the Contact Information page (footer link). Only add details people have agreed to share with the team.</p>
+      </div>
+      <div id="contactEdit"></div>
+      <div class="card publishCard">
+        <div class="btnRow">
+          <button class="control primary" data-publish="contact" type="button">Publish contact information</button>
+          <button class="control" data-discard="contact" type="button">Discard changes</button>
+        </div>
+        <p class="pubStatus" data-status="contact" role="status"></p>
+      </div>
+    </div>
+
     <div class="secPanel" id="tabPeople" hidden>
       <div class="card">
         <h2>Starting Password</h2>
@@ -648,12 +835,27 @@
 
 <div class="footer">Based on the supplied USU LYBUNT/SYBUNT script. Supervisors must review and approve first asks before publishing. This is a standalone training/calling aid, not a donor database or payment processor.</div>
 
+<div class="footSpacer" aria-hidden="true"></div>
+<footer class="siteFoot" id="siteFoot" hidden>
+  <div class="footInner">
+    <nav class="footLinks" aria-label="Footer">
+      <a href="#notes" id="footNotes">Send a Note</a>
+      <a href="#contact" id="footContact">Contact Information</a>
+      <a href="#guide" id="footGuide" class="supOnly" hidden>Supervisor Guide</a>
+      <button type="button" class="footTheme" id="themeToggle" aria-pressed="false">🌙 Dark Mode</button>
+    </nav>
+    <div class="footWho"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign Out</button></div>
+  </div>
+  <p class="footSmall">Utah State University · Alumni Call Center for Engagement · Caller Portal</p>
+</footer>
+
+
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261227d"></script>
-<script src="js/script-default.js?v=20261227d"></script>
-<script src="js/app.js?v=20261227d"></script>
-<script src="js/planned-giving-default.js?v=20261227d"></script>
-<script src="js/portal.js?v=20261227d"></script>
-<script src="js/game.js?v=20261227d"></script>
+<script src="js/config.js?v=20261227f"></script>
+<script src="js/script-default.js?v=20261227f"></script>
+<script src="js/app.js?v=20261227f"></script>
+<script src="js/planned-giving-default.js?v=20261227f"></script>
+<script src="js/portal.js?v=20261227f"></script>
+<script src="js/game.js?v=20261227f"></script>
 </body>
 </html>

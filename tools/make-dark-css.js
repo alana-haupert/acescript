@@ -1,0 +1,86 @@
+// Builds css/dark.css from css/style.css: every colour rule gets a dark-mode twin
+// (html[data-theme=dark] ...) with light and dark swapped but the hue kept.
+// Run after changing colours in style.css:  node tools/make-dark-css.js
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const css = fs.readFileSync(path.join(root, 'css/style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const P = 'html[data-theme=dark]';
+const COLOR_PROPS = /^(color|background|background-color|border|border-(top|right|bottom|left)(-color)?|border-color|outline|outline-color|fill|stroke|caret-color|accent-color|text-decoration-color|column-rule)$/;
+
+function hexToRgb(h) {
+  h = h.slice(1);
+  if (h.length <= 4) h = [...h].map(c => c + c).join('');
+  const n = parseInt(h.slice(0, 6), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, h.length === 8 ? h.slice(6) : ''];
+}
+function flip([r, g, b], kind = 'bg') {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > .5 ? d / (2 - max - min) : d / (max + min);
+    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  if (s < .12) { h = 210 / 360; s = Math.max(s, .22); }      // greys get a slight navy tint
+  l = kind === 'text' ? Math.min(.93, Math.max(.66, 1 - l)) : kind === 'line' ? .2 + (1 - l) * .6 : .11 + (1 - l) * .75;
+  const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+const swap = (v, kind) => v
+  .replace(/#[0-9a-fA-F]{3,8}\b/g, h => { const [r, g, b, a] = hexToRgb(h); return '#' + flip([r, g, b], kind) + a; })
+  .replace(/\bwhite\b/g, () => '#' + flip([255, 255, 255], kind))
+  .replace(/\bblack\b/g, () => '#' + flip([0, 0, 0], kind));
+const kindOf = p => /^(color|fill|caret-color|text-decoration-color)$/.test(p) ? 'text' : /^(border|outline|column-rule|stroke)/.test(p) ? 'line' : 'bg';
+
+function prefix(sel) {
+  const parts = []; let depth = 0, cur = '';
+  for (const ch of sel) { if (ch === '(') depth++; if (ch === ')') depth--; if (ch === ',' && !depth) { parts.push(cur); cur = ''; } else cur += ch; }
+  parts.push(cur);
+  return parts.map(s => s.trim()).filter(Boolean).map(s =>
+    /^:root\b/.test(s) ? null : /^html\b/.test(s) ? s.replace(/^html/, P) : P + ' ' + s).filter(Boolean).join(',');
+}
+
+function walk(text, out) {
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('{', i);
+    if (open < 0) break;
+    const head = text.slice(i, open).trim();
+    let depth = 1, j = open + 1;
+    while (j < text.length && depth) { if (text[j] === '{') depth++; else if (text[j] === '}') depth--; j++; }
+    const body = text.slice(open + 1, j - 1);
+    if (head.startsWith('@media')) {
+      if (!/print/.test(head)) { const inner = []; walk(body, inner); if (inner.length) out.push(head + '{' + inner.join('') + '}'); }
+    } else if (!head.startsWith('@')) {
+      const decls = body.split(';').map(d => d.trim()).filter(Boolean).filter(d => COLOR_PROPS.test(d.split(':')[0].trim().toLowerCase()));
+      const sel = prefix(head);
+      if (decls.length && sel) out.push(sel + '{' + decls.map(d => { const k = d.indexOf(':'); return d.slice(0, k + 1) + swap(d.slice(k + 1), kindOf(d.slice(0, k).trim().toLowerCase())); }).join(';') + '}');
+    }
+    i = j;
+  }
+}
+const out = [];
+walk(css, out);
+const manual = `
+/* Hand-tuned dark mode */
+${P}{color-scheme:dark;--bg:#0e1923;--ink:#dde7ef;--muted:#9db0bf;--navy:#e6eef5;--blue:#cfe0ee}
+${P} body{background:var(--bg);color:var(--ink)}
+${P} header,${P} .siteFoot{background:#00a0df;color:#0b1d2b}
+${P} header small,${P} .topNav a,${P} .footLinks a,${P} .footTheme,${P} .footWho,${P} .footSmall,${P} .linkBtn.light{color:#0b1d2b}
+${P} .footTheme{border-color:#0b1d2b55}
+${P} .topNav a:hover,${P} .footLinks a:hover,${P} .footTheme:hover{background:#ffffff40}
+${P} .topNav a[aria-current=page],${P} .footLinks a[aria-current=page]{background:#0b1d2b;color:#fff}
+${P} .homeHero{background:#0b5d82;color:#e6eef5}
+${P} .homeHero h1{color:#fff}
+${P} img.brandLogo{filter:none}
+${['.control.primary','.tab[aria-selected=true]','.pgTab[aria-current]','.findSummary','.person.me','.secBtn[aria-current]','.gameChip[aria-pressed=true]','.gameLvl[aria-pressed=true]'].map(s => P + ' ' + s).join(',')}{background:#00a0df;border-color:#00a0df;color:#0b1d2b}
+${P} .secBtn[aria-current] span{color:#0b1d2b}
+${P} input,${P} textarea,${P} select{color:var(--ink)}
+${P} ::placeholder{color:#7f93a3}
+`;
+fs.writeFileSync(path.join(root, 'css/dark.css'), '/* Generated by tools/make-dark-css.js from style.css, then the hand-tuned rules at the end. */\n' + out.join('\n') + '\n' + manual);
+console.log(out.length + ' rules');
