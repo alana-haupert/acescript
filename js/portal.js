@@ -338,21 +338,29 @@
   let viewWeek = '';         // Monday of the week shown on the Schedule page
 
   /* ---------- Schedule page ---------- */
-  function sessionCard(s, who, compact) {
+  // mark (supervisors only): { of(name) -> {cls, tag} | null, noReport: bool }
+  function personChip(text, cls, mark) {
+    const chip = el('span', cls, text);
+    const m = mark && mark.of(text);
+    if (m) { chip.classList.add('st-' + m.cls); chip.append(el('span', 'attTag', m.tag)); chip.title = m.title; }
+    return chip;
+  }
+  function sessionCard(s, who, compact, mark) {
     const card = el('div', 'session');
     const head = el('div', 'sessionHead');
     const label = el('span', 'sessionLabel', s.label || 'Shift');
     if (shiftSize(s) >= MAX_PER_SHIFT) label.append(el('span', 'fullTag', 'Full'));
+    if (mark && mark.noReport) label.append(el('span', 'noRep', 'No report'));
     head.append(label, el('span', 'sessionTime', s.time || 'Time not listed'));
     card.append(head);
     const has = n => who && entry(n).person.toLowerCase() === who.toLowerCase();
     if (s.lead) {
       const lead = el('div', 'leadLine');
-      lead.append(el('span', 'leadTag', 'Lead'), el('span', 'person lead' + (has(s.lead) ? ' me' : ''), s.lead));
+      lead.append(el('span', 'leadTag', 'Lead'), personChip(s.lead, 'person lead' + (has(s.lead) ? ' me' : ''), mark));
       card.append(lead);
     }
     const people = el('div', 'people');
-    s.callers.forEach(c => people.append(el('span', 'person' + (has(c) ? ' me' : ''), c)));
+    s.callers.forEach(c => people.append(personChip(c, 'person' + (has(c) ? ' me' : ''), mark)));
     if (!s.callers.length) people.append(el('span', 'emptyNote', 'No callers listed'));
     if (!compact) card.append(people); else if (s.callers.length) card.append(people);
     if (who && !has(s.lead) && !s.callers.some(has)) card.classList.add('dim');
@@ -387,13 +395,35 @@
     $('findSummary').hidden = !sel;
 
     const today = viewWeek === thisWeek ? todayName() : '';
+    const att = supervisor ? schedAtt[viewWeek] : null;
+    if (supervisor && !att) loadSchedAtt(viewWeek);
+    const ready = att && att.status;
+    $('attLegend').hidden = !ready || viewWeek > thisWeek && !att.anyOff;
+    const markFor = (d, s) => {
+      if (!ready) return null;
+      const date = ymd(addDays(parseYmd(viewWeek), DAYS.indexOf(d.day)));
+      const key = date + '|' + shiftKey(s);
+      const past = date < ymd(new Date());
+      return {
+        noReport: past && !att.reported.has(key),
+        of: text => {
+          const person = entry(text).person;
+          const r = att.status.get(key + '|' + person.toLowerCase());
+          const off = att.offFor(person, date, shiftName(s));
+          if (r && r.status === 'absent' && !off) return { cls: 'absent', tag: 'No-show', title: person + ' did not come in' };
+          if (off) return { cls: 'off', tag: 'Time off', title: person + ' had approved time off' };
+          if (r && r.status === 'late') return { cls: 'late', tag: r.minutes ? 'Late ' + r.minutes + 'm' : 'Late', title: person + ' came in late' };
+          return null;
+        }
+      };
+    };
     const rows = sched.days.filter(d => d.sessions.length || d.day !== 'Sunday').map(d => {
       const row = el('div', 'dayRow' + (d.day === today ? ' today' : ''));
       const name = el('div', 'dayName');
       name.append(el('strong', null, d.day));
       if (d.day === today) name.append(el('span', 'todayTag', 'Today'));
       const sessions = el('div', 'sessions');
-      d.sessions.forEach(s => sessions.append(sessionCard(s, sel)));
+      d.sessions.forEach(s => sessions.append(sessionCard(s, sel, false, markFor(d, s))));
       if (!d.sessions.length) sessions.append(el('p', 'emptyNote', 'No shifts'));
       if (sel && !sessions.querySelector('.session:not(.dim)')) row.classList.add('dim');
       row.append(name, sessions);
@@ -417,6 +447,42 @@
     $('hoursTable').replaceChildren(table);
   }
   $('findName').onchange = renderSchedule;
+
+  // Shift report results and approved time off for one week, for supervisors' schedule marks.
+  const schedAtt = {};   // Monday -> 'loading' | { status, reported, offFor, anyOff } | { error }
+  async function loadSchedAtt(week) {
+    if (!supervisor || !db || schedAtt[week]) return;
+    schedAtt[week] = 'loading';
+    const to = ymd(addDays(parseYmd(week), 6));
+    const [rep, off, staff] = await Promise.all([
+      db.from('ace_shift_reports').select('shift_date,shift_key,attendance').gte('shift_date', week).lte('shift_date', to),
+      db.from('ace_time_off').select('user_id,start_date,end_date,shift').eq('status', 'approved').lte('start_date', to).gte('end_date', week),
+      db.from('ace_staff').select('user_id,name')]);
+    if (rep.error) { schedAtt[week] = { error: true }; return; }
+    const rank = { present: 3, late: 2, absent: 1 };
+    const status = new Map(), reported = new Set();
+    for (const r of rep.data || []) {
+      reported.add(r.shift_date + '|' + r.shift_key);
+      for (const a of r.attendance || []) {
+        if (!a.name || !(a.status in rank)) continue;
+        const k = r.shift_date + '|' + r.shift_key + '|' + a.name.trim().toLowerCase();
+        const prev = status.get(k);
+        if (!prev || rank[a.status] > rank[prev.status]) status.set(k, { status: a.status, minutes: +a.minutes || 0 });
+      }
+    }
+    // Same name matching as the Attendance page: a full name, or a first name only one person has.
+    const names = new Map((staff.data || []).map(p => [p.user_id, (p.name || '').trim()]));
+    const firstCount = new Map();
+    names.forEach(n => { const f = n.split(' ')[0].toLowerCase(); if (f) firstCount.set(f, (firstCount.get(f) || 0) + 1); });
+    const offs = off.error ? [] : off.data || [];
+    const offFor = (person, date, shiftLabel) => offs.some(t => {
+      const n = (names.get(t.user_id) || '').toLowerCase(), p = person.toLowerCase();
+      const same = n === p || (!p.includes(' ') && n.split(' ')[0] === p && firstCount.get(p) === 1);
+      return same && t.start_date <= date && date <= t.end_date && (!t.shift || t.shift === shiftLabel);
+    });
+    schedAtt[week] = { status, reported, offFor, anyOff: offs.length > 0 };
+    if (viewWeek === week && !$('scheduleView').hidden) renderSchedule();
+  }
 
   /* ---------- Printing the schedule (landscape, custom colors) ---------- */
   const PRINT_KEY = 'acePrintColors';
@@ -2064,6 +2130,7 @@
     if (key === 'notes' && isLead()) loadMyNotes();
     if (key === 'timeoff') renderTimeOffPage();
     if (key === 'training') renderLinks();
+    if (key === 'schedule' && supervisor) { Object.keys(schedAtt).forEach(k => delete schedAtt[k]); renderSchedule(); }
     if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); loadTimeOff(); loadAttendance(); }
   };
 

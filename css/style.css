@@ -477,3 +477,12 @@ header{flex-wrap:wrap;row-gap:10px}
 .rtArea ol,.rich ol{counter-reset:rtnum}
 .rtArea ol>li,.rich ol>li{counter-increment:rtnum}
 .rtArea ol>li::before,.rich ol>li::before{content:counter(rtnum) ".";position:absolute;left:-1.7em;width:1.4em;text-align:right;top:0;color:inherit}
+/* Schedule: attendance marks for supervisors */
+.attLegend{font-size:13px;color:var(--muted);margin:0 0 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.attLegend strong{color:var(--ink)}
+.person.st-absent{background:#fbe4e1;color:#8c2a20;box-shadow:inset 0 0 0 1px #e3a59d;text-decoration:line-through;text-decoration-thickness:1px}
+.person.st-late{background:#fff1d6;color:#7a4b00;box-shadow:inset 0 0 0 1px #edc57a}
+.person.st-off{background:#eceff3;color:#4c5b69;box-shadow:inset 0 0 0 1px #c9d2da}
+.attTag{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;text-decoration:none}
+.person.st-absent .attTag{text-decoration:none}
+.noRep{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:700;color:#7a4b00;background:#fff7e6;border:1px dashed #edc57a;border-radius:999px;padding:1px 7px;text-transform:none;letter-spacing:0;vertical-align:middle}
+@media print{.attLegend,.attTag,.noRep{display:none}.person.st-absent,.person.st-late,.person.st-off{background:none;box-shadow:none;text-decoration:none;color:inherit}}
