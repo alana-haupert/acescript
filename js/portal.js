@@ -2440,9 +2440,11 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
       const li = el('li');
       const head = el('div', 'avLogHead');
       head.append(el('strong', null, new Date(r.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })));
+      if (r.deleted) { head.append(el('span', 'toPill denied', 'Deleted')); li.append(head, el('p', 'avLogSlots', 'Deleted their availability.')); ul.append(li); return; }
       if (i === 0) head.append(el('span', 'toPill approved', 'Current'));
       li.append(head, el('p', 'avLogSlots', avSlotsText(r.slots)));
-      if (prev) {
+      if (prev && prev.deleted) { const ch = el('p', 'avLogChange'); ch.append(el('span', 'hint', 'Sent again after deleting.')); li.append(ch); }
+      else if (prev) {
         const added = (r.slots || []).filter(k => !(prev.slots || []).includes(k)).sort((a, b) => avDayOrder(a) - avDayOrder(b));
         const removed = (prev.slots || []).filter(k => !(r.slots || []).includes(k)).sort((a, b) => avDayOrder(a) - avDayOrder(b));
         const ch = el('p', 'avLogChange');
@@ -2472,7 +2474,8 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
       td.append(lab);
     }));
     $('avNotes').value = avMine.notes || '';
-    const { data: log } = await db.from('ace_availability_log').select('slots,notes,created_at').eq('user_id', me.id).order('created_at', { ascending: false }).limit(50);
+    $('avDelete').hidden = !row;
+    const { data: log } = await db.from('ace_availability_log').select('slots,notes,created_at,deleted').eq('user_id', me.id).order('created_at', { ascending: false }).limit(50);
     $('avMyLog').replaceChildren(avHistory(log || []));
     $('avUpdated').textContent = row?.updated_at ? 'Last saved ' + new Date(row.updated_at).toLocaleString() + '. Change it any time your availability changes.' : 'Let us know when you can work. Update it any time your schedule changes (a new semester, a new job, classes).';
   }
@@ -2488,13 +2491,24 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     loadMyAvailability();
   };
 
+  $('avDelete').onclick = async () => {
+    if (!db || !me) return;
+    if (!confirm('Delete your availability? Your supervisor will no longer see it when making the schedule. You can fill it in again any time.')) return;
+    $('avStatus').textContent = 'Deleting…';
+    const { error } = await db.from('ace_availability').delete().eq('user_id', me.id);
+    if (error) { $('avStatus').textContent = 'Could not delete: ' + error.message; return; }
+    $('avStatus').textContent = 'Deleted. Fill it in again whenever you’re ready.';
+    if (supervisor) { loadAvailability(); loadEdAvail(); }
+    loadMyAvailability();
+  };
+
   // Supervisors: who is available for each shift, plus everyone's comments.
   async function loadAvailability() {
     if (!supervisor || !db) return;
     const list = await loadAvailAll();
     if (!list) return;
     $('avListStatus').textContent = '';
-    const { data: logRows } = await db.from('ace_availability_log').select('user_id,slots,notes,created_at').order('created_at', { ascending: false }).limit(1000);
+    const { data: logRows } = await db.from('ace_availability_log').select('user_id,slots,notes,created_at,deleted').order('created_at', { ascending: false }).limit(1000);
     const logBy = new Map();
     (logRows || []).forEach(r => { if (!logBy.has(r.user_id)) logBy.set(r.user_id, []); logBy.get(r.user_id).push(r); });
     $('avSummary').replaceChildren(avTable((td, c, day) => {
