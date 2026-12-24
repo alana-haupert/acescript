@@ -2225,7 +2225,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     if (n) parts.push(n + ' unread shift report' + (n === 1 ? '' : 's'));
     if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's') + '');
     $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nothing new: no time off requests, availability changes, shift reports or notes waiting. Leading a shift yourself? You can send a report too.';
-    $('homeReportLink').textContent = t ? 'Review time off →' : v ? 'Review availability →' : openFlags && !n && !m ? 'See shift flags →' : n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
+    $('homeReportLink').textContent = t ? 'Review Time Off →' : v ? 'Review Availability →' : openFlags && !n && !m ? 'See Shift Flags →' : n ? 'Read Shift Reports →' : m ? 'Read Notes →' : 'Send a Shift Report →';
     $('homeReportLink').href = t || v || (openFlags && !n && !m) ? '#supervisor/timeoff' : n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
   }
   async function repCountUnread() {
