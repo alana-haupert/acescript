@@ -540,13 +540,18 @@
     P(2, 13, 2, 7, TOP); P(2, 20, 2, 2, SKIN);
     if (wave) { P(14, 6, 2, 7, TOP); P(14, 4, 2, 2, SKIN); } else { P(14, 13, 2, 7, TOP); P(14, 20, 2, 2, SKIN); }
     P(7, 11, 4, 1, SKIN); P(4, 3, 10, 8, SKIN);
-    P(4, 1, 10, 2, HAIR); P(4, 3, 2, 7, HAIR); P(12, 3, 2, 7, HAIR); P(9, 1, 1, 2, shade(HAIR, -0.2));   // center part
+    P(4, 1, 10, 2, HAIR); P(4, 3, 1, 8, HAIR); P(13, 3, 1, 8, HAIR); P(9, 1, 1, 2, shade(HAIR, -0.2));   // center part
     P(3, 11, 2, 7, HAIR); P(13, 11, 2, 7, HAIR);                                 // hair over the shoulders
-    P(5, 1, 3, 1, HL); P(12, 4, 1, 6, HL); P(4, 6, 1, 5, HL); P(13, 12, 1, 5, HL);
-    P(6, 5, 2, 1, shade(HAIR, -0.35)); P(10, 5, 2, 1, shade(HAIR, -0.35));
-    P(6, 6, 2, 1, '#3d3a36'); P(10, 6, 2, 1, '#3d3a36'); P(8, 7, 2, 1, '#eab39f');
-    P(6, 8, 1, 1, '#f1a3a0'); P(11, 8, 1, 1, '#f1a3a0');                         // rosy cheeks
-    P(7, 9, 4, 1, '#ffffff'); P(7, 10, 4, 1, '#d98a86');                         // big smile
+    P(5, 1, 3, 1, HL); P(11, 1, 2, 1, HL); P(13, 5, 1, 5, HL); P(4, 6, 1, 5, HL); P(13, 12, 1, 5, HL);
+    // face details on a finer 1px grid: big sparkly eyes with lashes, soft brows, rosy cheeks, a small smile
+    const D = (px, py, w, h, c) => R(x + px, y + py, w, h, c);
+    D(12, 9, 4, 1, '#b48d5c'); D(20, 9, 4, 1, '#b48d5c');                        // soft brows
+    D(12, 12, 4, 5, '#3a2e28'); D(20, 12, 4, 5, '#3a2e28');                      // eyes
+    D(13, 12, 2, 2, '#ffffff'); D(21, 12, 2, 2, '#ffffff');                      // sparkle
+    D(11, 11, 2, 1, '#3a2e28'); D(23, 11, 2, 1, '#3a2e28');                      // lashes
+    D(10, 17, 4, 2, '#f4a3a6'); D(22, 17, 4, 2, '#f4a3a6');                      // rosy cheeks
+    D(17, 16, 2, 1, '#e6b19f');                                                  // nose
+    D(14, 18, 1, 1, '#d4767b'); D(21, 18, 1, 1, '#d4767b'); D(15, 19, 6, 2, '#d4767b'); D(16, 19, 4, 1, '#ffffff');   // smile
   }
   const drawAlanaCached = (x, y, f, wave) => {
     const sp = cached('al' + f + wave, () => outlined(paint(56, 84, () => drawAlana(10, 14, f, wave)), [['rgba(15,36,57,.7)', 1]]));
