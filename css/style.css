@@ -413,3 +413,36 @@ header{flex-wrap:wrap;row-gap:10px}
 .attDetail .hint{font-size:13px;margin:0}
 .attNote{color:var(--muted)}
 .attKey{margin:10px 0 0!important;font-size:13px}
+
+/* Printing the schedule */
+.printPanel .cardHead{align-items:center}
+.printColors{display:flex;flex-wrap:wrap;gap:10px 18px;margin:4px 0}
+.colorPick{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:650;cursor:pointer}
+.colorPick input{width:38px;height:30px;padding:0;border:1px solid #cbd7df;border-radius:6px;background:white;cursor:pointer}
+.printPreview{margin-top:16px;border:1px solid #dce4e9;border-radius:10px;padding:14px;background:#f3f6f8;overflow:auto}
+.printSheet{background:white;min-width:900px;aspect-ratio:11/8.5;padding:18px;box-shadow:0 4px 18px #12283c22;font-size:12px;color:#12283c;display:flex;flex-direction:column;gap:10px}
+.psHead{display:flex;justify-content:space-between;align-items:center;gap:16px;border-radius:8px;padding:10px 16px}
+.psTitle{display:block;font-size:20px}
+.psWeek{font-size:13px;opacity:.9}
+.psNote{font-size:13px;max-width:50%;text-align:right}
+.psTable{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;flex:1}
+.psTable th,.psTable td{border-radius:6px;padding:6px 8px;vertical-align:top;text-align:left}
+.psTable thead th{font-size:13px;text-align:center}
+.psDate{display:block;font-weight:500;font-size:11px}
+.psCorner{width:90px;background:transparent!important}
+.psShift{font-size:13px;vertical-align:middle!important;text-align:center!important}
+.psCell+.psCell{margin-top:6px;padding-top:6px;border-top:1px dashed #12283c33}
+.psTime{font-weight:700;margin-bottom:2px}
+.psLead{margin-bottom:2px}
+.psCell ul{margin:0;padding-left:14px}
+.psCell li{margin:1px 0}
+.psEmpty{color:#9aa8b4}
+@media print{
+  body.printSched>*:not(#scheduleView),body.printSched #scheduleView>*:not(#printPanel),body.printSched #printPanel>*:not(.printPreview){display:none!important}
+  body.printSched #scheduleView{margin:0;padding:0;max-width:none}
+  body.printSched #printPanel{border:0;box-shadow:none;padding:0;margin:0;background:none}
+  body.printSched .printPreview{border:0;padding:0;margin:0;background:none;overflow:visible}
+  body.printSched #printSheet{width:100%;min-width:0;aspect-ratio:auto;box-shadow:none;padding:0;break-inside:avoid}
+  body.printSched{background:white}
+  #printSheet,#printSheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

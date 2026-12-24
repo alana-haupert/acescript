@@ -345,6 +345,7 @@
   }
 
   function renderSchedule() {
+    if (!$('printPanel').hidden) setTimeout(() => { renderPrintColors(); renderPrintSheet(); });
     const thisWeek = weekKey(new Date());
     if (!viewWeek) viewWeek = thisWeek;
     const sched = schedFor(viewWeek);
@@ -398,6 +399,102 @@
     $('hoursTable').replaceChildren(table);
   }
   $('findName').onchange = renderSchedule;
+
+  /* ---------- Printing the schedule (landscape, custom colors) ---------- */
+  const PRINT_KEY = 'acePrintColors';
+  const PRINT_DEFAULTS = { header: '#12283c', lead: '#00709c', shifts: ['#00a0df', '#f0b44d', '#6cc24a', '#9b6dd6', '#e8697d', '#2bb5a8'] };
+  const loadPrintColors = () => { try { return { ...PRINT_DEFAULTS, ...JSON.parse(localStorage.getItem(PRINT_KEY) || '{}') }; } catch (e) { return { ...PRINT_DEFAULTS }; } };
+  let printColors = loadPrintColors();
+  const savePrintColors = () => { try { localStorage.setItem(PRINT_KEY, JSON.stringify(printColors)); } catch (e) { /* blocked */ } };
+  // Readable text on a colored background, and a pale tint of a color for cell backgrounds.
+  function textOn(hex) {
+    const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+    return .2126 * c[0] + .7152 * c[1] + .0722 * c[2] > .4 ? '#12283c' : '#ffffff';
+  }
+  function tint(hex, amt) {
+    const n = parseInt(hex.slice(1), 16);
+    return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v + (255 - v) * amt).toString(16).padStart(2, '0')).join('');
+  }
+  const shiftLabels = days => { const out = []; days.forEach(d => d.sessions.forEach(s => { const l = s.label || 'Shift'; if (!out.includes(l)) out.push(l); })); return out; };
+  const shiftColor = (labels, l) => printColors.byLabel?.[l] || printColors.shifts[labels.indexOf(l) % printColors.shifts.length];
+
+  function renderPrintColors() {
+    const labels = shiftLabels(schedFor(viewWeek).days);
+    const pick = (label, value, onChange) => {
+      const wrap = el('label', 'colorPick');
+      const input = el('input'); input.type = 'color'; input.value = value;
+      input.oninput = () => { onChange(input.value); savePrintColors(); renderPrintSheet(); };
+      wrap.append(input, document.createTextNode(' ' + label));
+      return wrap;
+    };
+    $('printColors').replaceChildren(
+      pick('Header', printColors.header, v => { printColors.header = v; }),
+      pick('Lead names', printColors.lead, v => { printColors.lead = v; }),
+      ...labels.map(l => pick(l + ' shifts', shiftColor(labels, l), v => { printColors.byLabel = { ...(printColors.byLabel || {}), [l]: v }; })));
+  }
+
+  function renderPrintSheet() {
+    const sched = schedFor(viewWeek);
+    const days = sched.days.filter(d => d.sessions.length || d.day !== 'Sunday');
+    const labels = shiftLabels(days);
+    const sheet = $('printSheet');
+    const head = el('div', 'psHead');
+    head.style.background = printColors.header; head.style.color = textOn(printColors.header);
+    const t = el('div'); t.append(el('strong', 'psTitle', sched.title || 'Schedule'), el('span', 'psWeek', 'Week of ' + weekRange(viewWeek)));
+    head.append(t);
+    if (sched.note) head.append(el('span', 'psNote', sched.note));
+    const table = el('table', 'psTable');
+    const tr0 = el('tr'); tr0.append(el('th', 'psCorner'));
+    days.forEach((d, i) => {
+      const th = el('th', null, d.day);
+      th.append(el('span', 'psDate', fmtDate(ymd(addDays(parseYmd(viewWeek), DAYS.indexOf(d.day)))).replace(/, \d{4}$/, '')));
+      th.style.background = tint(printColors.header, .82); th.style.color = '#12283c';
+      tr0.append(th);
+    });
+    const thead = el('thead'); thead.append(tr0);
+    const tbody = el('tbody');
+    labels.forEach(l => {
+      const color = shiftColor(labels, l);
+      const tr = el('tr');
+      const th = el('th', 'psShift', l); th.style.background = color; th.style.color = textOn(color);
+      tr.append(th);
+      days.forEach(d => {
+        const td = el('td');
+        td.style.background = tint(color, .85); td.style.borderTop = '3px solid ' + color;
+        d.sessions.filter(s => (s.label || 'Shift') === l).forEach(s => {
+          const box = el('div', 'psCell');
+          if (s.time) box.append(el('div', 'psTime', s.time));
+          if (s.lead) { const lead = el('div', 'psLead'); lead.append(el('span', null, 'Lead: '), el('strong', null, s.lead)); lead.style.color = printColors.lead; box.append(lead); }
+          const ul = el('ul'); s.callers.forEach(c => ul.append(el('li', null, c))); box.append(ul);
+          td.append(box);
+        });
+        if (!td.children.length) td.append(el('span', 'psEmpty', '—'));
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
+    table.append(thead, tbody);
+    sheet.replaceChildren(head, labels.length ? table : el('p', 'emptyNote', 'No shifts this week.'));
+  }
+
+  function openPrint(open) {
+    $('printPanel').hidden = !open;
+    $('wkPrint').setAttribute('aria-expanded', String(open));
+    if (open) { renderPrintColors(); renderPrintSheet(); }
+  }
+  $('wkPrint').onclick = () => openPrint($('printPanel').hidden);
+  $('printClose').onclick = () => openPrint(false);
+  $('printReset').onclick = () => { printColors = { ...PRINT_DEFAULTS }; savePrintColors(); renderPrintColors(); renderPrintSheet(); };
+  $('printGo').onclick = () => {
+    renderPrintSheet();
+    const page = el('style'); page.id = 'printPage'; page.textContent = '@page{size:landscape;margin:.35in}';
+    document.head.append(page);
+    document.body.classList.add('printSched');
+    const done = () => { document.body.classList.remove('printSched'); page.remove(); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(() => { if (document.body.classList.contains('printSched') && !matchMedia('print').matches) done(); }, 1000);
+  };
   $('wkPrev').onclick = () => { viewWeek = ymd(addDays(parseYmd(viewWeek), -7)); renderSchedule(); };
   $('wkNext').onclick = () => { viewWeek = ymd(addDays(parseYmd(viewWeek), 7)); renderSchedule(); };
   $('wkThis').onclick = () => { viewWeek = weekKey(new Date()); renderSchedule(); };

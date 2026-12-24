@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223q">
+<link rel="stylesheet" href="css/style.css?v=20261223r">
 </head>
 <body>
 <header>
@@ -169,6 +169,14 @@
     <div class="weekLabel"><strong id="wkLabel"></strong> <span class="statusPill soon" id="wkTag" hidden>Special schedule</span></div>
     <button class="control" id="wkThis" type="button">This week</button>
     <button class="control" id="wkNext" type="button">Next week ›</button>
+    <button class="control primary" id="wkPrint" type="button" aria-expanded="false" aria-controls="printPanel">🖨 Print</button>
+  </div>
+  <div class="card printPanel" id="printPanel" hidden>
+    <div class="cardHead"><h2>Print this week</h2><button class="control" id="printClose" type="button">Close</button></div>
+    <p class="hint">Prints sideways (landscape), one week on one page. Pick colors below; the preview updates as you go, and your colors are remembered on this computer. In the print window, turn on "Background graphics" if the colors don't show.</p>
+    <div class="printColors" id="printColors"></div>
+    <div class="btnRow"><button class="control primary" id="printGo" type="button">Print</button><button class="control" id="printReset" type="button">Reset colors</button></div>
+    <div class="printPreview"><div class="printSheet" id="printSheet"></div></div>
   </div>
   <p class="findSummary" id="findSummary" hidden></p>
   <div class="dayList" id="dayList"></div>
@@ -596,10 +604,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223q"></script>
-<script src="js/script-default.js?v=20261223q"></script>
-<script src="js/app.js?v=20261223q"></script>
-<script src="js/planned-giving-default.js?v=20261223q"></script>
-<script src="js/portal.js?v=20261223q"></script>
+<script src="js/config.js?v=20261223r"></script>
+<script src="js/script-default.js?v=20261223r"></script>
+<script src="js/app.js?v=20261223r"></script>
+<script src="js/planned-giving-default.js?v=20261223r"></script>
+<script src="js/portal.js?v=20261223r"></script>
 </body>
 </html>
