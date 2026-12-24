@@ -1371,9 +1371,9 @@
   // lets the hidden game greet players by name: their first name, or the first part of their email if no name is on file
   window.aceMyFirstName = () => { const n = myFirstName() || (me?.email || '').split('@')[0].split(/[._-]/)[0]; return n ? n[0].toUpperCase() + n.slice(1) : ''; };
   window.aceMyUserId = () => me?.id || '';   // lets the hidden game recognize accounts with unlimited tries
-  // Aggie Dash leaderboard: save a finished run, and read a level's top scores (both need a signed-in staff member).
+  // Aggie Dash leaderboard: save a finished run, and read the whole-game top scores (both need a signed-in staff member).
   window.aceGameScore = async (level, score, coins) => { if (!me || !db) return false; const { error } = await db.from('ace_game_scores').insert({ level, score, coins }); return !error; };
-  window.aceGameBoard = async level => { if (!me || !db) throw new Error('signed out'); const { data, error } = await db.rpc('ace_game_leaderboard', { p_level: level }); if (error) throw error; return data || []; };
+  window.aceGameBoard = async () => { if (!me || !db) throw new Error('signed out'); const { data, error } = await db.rpc('ace_game_leaderboard'); if (error) throw error; return data || []; };
   const mountAnnText = () => { annNewText = ''; if ($('annFromIn')) $('annFromIn').value = myFirstName(); $('annTextWrap').replaceChildren(richField('Message', '', v => { annNewText = v; }, { rows: 4 })); };
   mountAnnText();
   $('annForm').onsubmit = async e => {

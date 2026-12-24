@@ -462,17 +462,23 @@
   // (a jump lasts about 40 frames), whatever the speed.
   function spawn() {
     const L = LEVELS[level];
+    const x0 = W + 10, r = Math.random();
     if (score() >= L.birdsAfter && Math.random() < L.birds) {
-      obstacles.push({ kind: EAGLE, x: W + 10, y: !L.highBirds && Math.random() < 0.55 ? GROUND - 54 : GROUND - 112 });
+      const high = L.highBirds || Math.random() >= 0.55, y = high ? GROUND - 112 : GROUND - 54;
+      obstacles.push({ kind: EAGLE, x: x0, y });
+      // eagle bait: a coin just in front of a high eagle, or just above a low one (jump instead of ducking)
+      if (r < 0.35) coins.push(high ? { x: x0 - 22, y: GROUND - 116 } : { x: x0 + 12, y: GROUND - 84 });
     } else {
       const k = OBST[Math.floor(Math.random() * OBST.length)];
-      obstacles.push({ kind: k, x: W + 10, y: GROUND - k.h });
-      // an arc of coins over the obstacle, for a well-timed jump
-      if (Math.random() < 0.45) [-1, 0, 1].forEach(i => coins.push({ x: W + 10 + k.w / 2 - 8 + i * 26, y: GROUND - (i ? 146 : 154) }));
+      obstacles.push({ kind: k, x: x0, y: GROUND - k.h });
+      // coins are tucked into awkward spots, so grabbing one is a risk
+      if (r < 0.18) coins.push({ x: x0 - 34, y: GROUND - 22 });                                   // right in front of it: jump late or miss
+      else if (r < 0.34) coins.push({ x: x0 + k.w / 2 - 8, y: GROUND - 174 });                    // only at the very top of a perfect jump
+      else if (r < 0.46) [0, 1].forEach(i => coins.push({ x: x0 + k.w + 4 + i * 22, y: GROUND - 22 }));   // right where you land
     }
     spawnIn = L.gap + Math.random() * L.gapRand;
-    // sometimes a row of coins along the sidewalk, halfway to the next obstacle
-    if (Math.random() < 0.4) { const sx = W + 70 + speed * spawnIn * 0.3; for (let i = 0; i < 4; i++) coins.push({ x: sx + i * 26, y: GROUND - 30 }); }
+    // now and then a lone coin up high, close to the next obstacle
+    if (Math.random() < 0.22) coins.push({ x: x0 + speed * spawnIn * 0.72, y: GROUND - 150 });
   }
   const hits = (px, py, pw, ph, o, oy) => px < o.x + o.kind.w - 6 && px + pw > o.x + 6 && py + 4 < oy + o.kind.h - 2 && py + ph - 2 > oy + 6;
   // Send a finished run to the leaderboard (once per run; only when signed in to the portal).
@@ -982,37 +988,29 @@
   }
 
   /* ---------- Leaderboard ---------- */
-  let boardLevel = 1;
   function toggleBoard(show) {
     boardOpen = show;
     overlay.querySelector('.gameBoard').hidden = !show;
     overlay.querySelector('.gameBoardBtn').setAttribute('aria-expanded', String(show));
-    if (show) { reset(); started = false; boardLevel = level; loadBoard(); overlay.querySelector('.gameBoardDone').focus(); }
+    if (show) { reset(); started = false; loadBoard(); overlay.querySelector('.gameBoardDone').focus(); }
     else overlay.querySelector('.gameBoardBtn').focus();
   }
   async function loadBoard() {
-    const tabs = overlay.querySelector('.gameBoardTabs'), list = overlay.querySelector('.gameBoardList');
-    tabs.replaceChildren(...Array.from({ length: MAX_LEVEL }, (_, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'control gameLvl'; b.textContent = 'Level ' + (i + 1);
-      b.setAttribute('aria-pressed', String(i + 1 === boardLevel)); b.onclick = () => { boardLevel = i + 1; loadBoard(); };
-      return b;
-    }));
+    const list = overlay.querySelector('.gameBoardList');
     const note = msg => { const li = document.createElement('li'); li.className = 'gameBoardEmpty'; li.textContent = msg; list.replaceChildren(li); };
     if (typeof window.aceGameBoard !== 'function') { note('Sign in to the portal to see the leaderboard.'); return; }
     note('Loading…');
-    const want = boardLevel;
     try {
-      const rows = await window.aceGameBoard(want);
-      if (want !== boardLevel) return;
-      if (!rows.length) { note('No scores yet for Level ' + want + '. Be the first!'); return; }
+      const rows = await window.aceGameBoard();
+      if (!rows.length) { note('No scores yet. Be the first!'); return; }
       list.replaceChildren(...rows.map(r => {
         const li = document.createElement('li'); if (r.is_me) li.className = 'me';
         const cell = (cls, txt) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; return sp; };
         li.append(cell('place', r.place <= 3 ? ['🥇', '🥈', '🥉'][r.place - 1] : '#' + r.place), cell('who', r.player + (r.is_me ? ' (you)' : '')),
-          cell('pts', Number(r.score).toLocaleString()), cell('coins', '🪙 ' + r.coins));
+          cell('lvls', r.levels + (r.levels === 1 ? ' level' : ' levels')), cell('pts', Number(r.total).toLocaleString()), cell('coins', '🪙 ' + r.coins));
         return li;
       }));
-    } catch (err) { if (want === boardLevel) note('The leaderboard couldn’t load. Please try again in a moment.'); }
+    } catch (err) { note('The leaderboard couldn’t load. Please try again in a moment.'); }
   }
 
   /* ---------- Open / close ---------- */
@@ -1027,8 +1025,8 @@
       '<button type="button" class="control gameClose">Close (Esc)</button></span></div>' +
       '<canvas class="gameCanvas" width="' + W + '" height="' + H + '"></canvas>' +
       '<div class="gamePanel" hidden></div>' +
-      '<div class="gameBoard" hidden><div class="gameBoardHead"><strong>🏆 Leaderboard</strong><span class="gameBoardTabs" role="group" aria-label="Leaderboard level"></span></div>' +
-      '<ol class="gameBoardList"></ol><p class="gameBoardNote">Each person’s best run on that level. Scores save automatically when a run ends.</p>' +
+      '<div class="gameBoard" hidden><div class="gameBoardHead"><strong>🏆 Leaderboard</strong><span class="gameBoardSub">Whole game</span></div>' +
+      '<ol class="gameBoardList"></ol><p class="gameBoardNote">Your total is your best score on each level, added together, so play every level to climb. Scores save automatically when a run ends.</p>' +
       '<button type="button" class="control primary gameBoardDone">Done</button></div>' +
       '<p class="gameMsg"></p></div>';
     document.body.append(overlay);
