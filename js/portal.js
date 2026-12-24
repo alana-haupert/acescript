@@ -2236,7 +2236,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
 
   async function loadReports() {
     if (!supervisor || !db) return;
-    let q = db.from('ace_shift_reports').select('*').order('shift_date', { ascending: false }).order('updated_at', { ascending: false }).limit(100);
+    let q = db.from('ace_shift_reports').select('*').order('shift_date', { ascending: false }).order('updated_at', { ascending: false }).limit(1000);
     if ($('repUnreadOnly').checked) q = q.is('reviewed_at', null);
     const [{ data: rows, error }, { data: staffRows }] = await Promise.all([q, db.from('ace_staff').select('user_id,name,email,role')]);
     const staffById = new Map((staffRows || []).map(p => [p.user_id, p]));
@@ -2283,24 +2283,38 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
         c.append(list);
       }
       if (r.notes) { const n = el('div', 'repNotesOut'); n.append(el('strong', null, 'Notes'), el('p', 'prose', r.notes)); c.append(n); }
-      return { card: c, week: weekKey(r.shift_date), unread: !r.reviewed_at };
+      return { card: c, week: weekKey(r.shift_date), month: String(r.shift_date).slice(0, 7), unread: !r.reviewed_at };
     });
-    // One week: a plain list. More than one: a section per week (Monday to Sunday), newest first.
-    // The newest week and any week with unread reports start open.
-    const weeks = [...new Set(cards.map(x => x.week))];
-    if (weeks.length < 2) { $('repList').replaceChildren(...cards.map(x => x.card)); return; }
-    $('repList').replaceChildren(...weeks.map((wk, i) => {
-      const inWeek = cards.filter(x => x.week === wk);
-      const nUnread = inWeek.filter(x => x.unread).length;
-      const sec = el('details', 'repWeek');
-      sec.open = i === 0 || nUnread > 0;
+    // One week: a plain list. Several weeks: a section per week (Monday to Sunday), newest first.
+    // Several months: a section per month, with its weeks inside; a year heading when there is more than one year.
+    // The newest week/month and any with unread reports start open.
+    const thisWeek = weekKey(new Date()), thisMonth = ymd(new Date()).slice(0, 7);
+    const section = (cls, heading, items, open, kids) => {
+      const nUnread = items.filter(x => x.unread).length;
+      const sec = el('details', cls);
+      sec.open = open || nUnread > 0;
       const sum = el('summary');
-      sum.append(el('h3', null, (wk === weekKey(new Date()) ? 'This week: ' : 'Week of ') + weekRange(wk)),
-        el('span', 'hint', inWeek.length + ' report' + (inWeek.length === 1 ? '' : 's')));
+      sum.append(el('h3', null, heading), el('span', 'hint', items.length + ' report' + (items.length === 1 ? '' : 's')));
       if (nUnread) sum.append(el('span', 'statusPill now', nUnread + ' unread'));
-      sec.append(sum, ...inWeek.map(x => x.card));
+      sec.append(sum, ...kids);
       return sec;
-    }));
+    };
+    const weekSections = (items, firstOpen) => [...new Set(items.map(x => x.week))].map((wk, i) => {
+      const inWeek = items.filter(x => x.week === wk);
+      return section('repWeek', (wk === thisWeek ? 'This week: ' : 'Week of ') + weekRange(wk), inWeek, firstOpen && i === 0, inWeek.map(x => x.card));
+    });
+    const weeks = [...new Set(cards.map(x => x.week))], months = [...new Set(cards.map(x => x.month))];
+    if (weeks.length < 2) { $('repList').replaceChildren(...cards.map(x => x.card)); return; }
+    if (months.length < 2) { $('repList').replaceChildren(...weekSections(cards, true)); return; }
+    const monthName = m => new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    const years = [...new Set(months.map(m => m.slice(0, 4)))];
+    const out = [];
+    months.forEach((m, i) => {
+      if (years.length > 1 && (i === 0 || months[i - 1].slice(0, 4) !== m.slice(0, 4))) out.push(el('h2', 'repYear', m.slice(0, 4)));
+      const inMonth = cards.filter(x => x.month === m);
+      out.push(section('repMonth', (m === thisMonth ? 'This month: ' : '') + monthName(m), inMonth, i === 0, weekSections(inMonth, i === 0)));
+    });
+    $('repList').replaceChildren(...out);
   }
   $('repUnreadOnly').onchange = loadReports;
   $('repReadAll').onclick = async () => {

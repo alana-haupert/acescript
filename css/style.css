@@ -704,3 +704,11 @@ body.dragging .sessionEdit.fitOff .dropZone{border-color:#d0665a;background:#fdf
 @media(max-width:760px){.seGrid{grid-template-columns:1fr}.seOutline{position:static;border-right:0;padding-right:0;max-height:320px;border-bottom:1px solid #dce4e9;padding-bottom:12px}.admin .edge{grid-template-columns:1fr}.edgeArrow{display:none}}
 .asRow{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.asRow .hint{margin:0}
 .addScriptDlg{max-width:620px}.addScriptDlg input,.addScriptDlg select{width:100%;border:1px solid #cbd7df;border-radius:8px;padding:10px;font:inherit;box-sizing:border-box;background:white}
+.repMonth{margin-bottom:18px}
+.repMonth>summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap;cursor:pointer;list-style:none;background:#173f60;color:white;border-radius:12px;padding:13px 18px;margin-bottom:12px}
+.repMonth>summary::-webkit-details-marker{display:none}
+.repMonth>summary::before{content:'▸';font-size:14px}.repMonth[open]>summary::before{content:'▾'}
+.repMonth>summary h3{margin:0;font-size:18px}.repMonth>summary .hint{margin:0;color:#c6d5e2}
+.repMonth>.repWeek{margin-left:18px}
+.repYear{font-size:22px;margin:22px 0 10px;color:var(--navy)}.repYear:first-child{margin-top:0}
+@media(max-width:760px){.repMonth>.repWeek{margin-left:0}}
