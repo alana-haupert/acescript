@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226v">
+<link rel="stylesheet" href="css/style.css?v=20261226w">
 </head>
 <body>
 <header>
@@ -346,74 +346,55 @@
       <p id="status" role="status"></p>
     </div>
 
-    <div class="tabs" id="scriptTabs" role="tablist" aria-label="Call script tools">
-      <button type="button" role="tab" class="tab" data-tab="tabAsk" aria-selected="true">First ask</button>
-      <button type="button" role="tab" class="tab" data-tab="tabResp" aria-selected="false">Response wording</button>
-      <button type="button" role="tab" class="tab" data-tab="tabFlow" aria-selected="false">Branching flow</button>
-      <button type="button" role="tab" class="tab" data-tab="tabLib" aria-selected="false">Import &amp; campaigns</button>
-    </div>
-
-    <div class="card tabPanel" id="tabAsk" role="tabpanel">
-      <h2>First ask wording</h2>
-      <p class="hint">Edit the name and exact approved wording of the selected first ask.</p>
-      <label for="scriptname">First ask name</label><input id="scriptname" placeholder="e.g., Huntsman School">
-      <label for="editor">First ask text</label><textarea id="editor" rows="12" placeholder="Paste the exact approved first ask here"></textarea>
-      <div class="btnRow">
-        <button class="control primary" id="saveask" type="button">Save first ask</button>
-        <button class="control danger" id="removeask" type="button">Delete selected ask</button>
-      </div>
-    </div>
-
-    <div class="card tabPanel" id="tabResp" role="tabpanel" hidden>
-      <h2>Conversation response editor</h2>
-      <p class="hint">Customize any step after the first ask. Choose whether your change applies to every first ask in this campaign or only the selected first ask.</p>
-      <div class="twoCol">
-        <div><label for="responseStage">Script step</label><select id="responseStage"></select></div>
-        <div><label for="responseScope">Apply changes to</label><select id="responseScope"><option value="campaign">All first asks in this campaign</option><option value="ask">Only the selected first ask</option></select></div>
-      </div>
-      <label for="responseEditor">Approved response wording</label><textarea id="responseEditor" rows="10"></textarea>
-      <div class="btnRow">
-        <button class="control primary" id="saveResponse" type="button">Publish response wording</button>
-        <button class="control" id="resetResponse" type="button">Restore original response</button>
-      </div>
-    </div>
-
-    <div class="card tabPanel" id="tabFlow" role="tabpanel" hidden>
-      <h2>Interactive branching flow editor</h2>
-      <p class="hint">Create response buttons and choose where each one leads. Add custom script steps for this campaign or a specific first ask.</p>
-      <div class="flowGrid">
-        <div>
-          <div class="twoCol">
-            <div><label for="flowScope">Flow applies to</label><select id="flowScope"><option value="ask">Selected first ask only</option><option value="campaign">Every first ask in campaign</option></select></div>
-            <div><label for="flowNode">Edit conversation step</label><select id="flowNode"></select></div>
+    <div class="card scriptEd" id="scriptEd">
+      <h2>Call script</h2>
+      <p class="hint seIntro">Click a step to edit what the caller says and the buttons they click next. Steps are listed in the order a call reaches them. Changes go live for callers when you click <strong>Publish this step</strong>.</p>
+      <div class="seGrid">
+        <nav class="seOutline" id="seOutline" aria-label="Script steps"></nav>
+        <div class="seEditor" id="seEditor">
+          <div class="seStepHead"><span class="eyebrow" id="seStage"></span><span class="tag" id="seBadge" hidden></span></div>
+          <div id="seAskWrap"><label for="scriptname">First ask name</label><input id="scriptname" placeholder="e.g., Huntsman School"></div>
+          <div id="seTitleWrap"><label for="flowTitle">Step heading</label><input id="flowTitle"></div>
+          <label for="flowText" id="flowTextLabel">What the caller says</label>
+          <div class="seChips" id="seChips"><span>Insert:</span>
+            <button type="button" class="seChip" data-ins="{caller}">Caller's name</button>
+            <button type="button" class="seChip" data-ins="{rank}">Class rank</button>
+            <button type="button" class="seChip" data-ins="{alum}">Contact first name</button>
+            <button type="button" class="seChip" data-ins="{full}">Contact full name</button>
           </div>
-          <label for="flowTitle">Step heading</label><input id="flowTitle">
-          <label for="flowText">Script wording</label><textarea id="flowText" rows="6"></textarea>
-          <strong class="sub">Response buttons and destinations</strong>
+          <textarea id="flowText" rows="12"></textarea>
+          <strong class="sub">Response buttons</strong>
+          <p class="hint seSmall">What the caller clicks next, and the step each button opens.</p>
           <div id="flowEdges"></div>
-          <div class="btnRow">
-            <button class="control" id="addEdge" type="button">+ Add response button</button>
-            <button class="control" id="addNode" type="button">+ Add custom step</button>
-            <button class="control danger" id="deleteNode" type="button">Delete custom step</button>
+          <button class="control" id="addEdge" type="button">+ Add response button</button>
+          <div class="seApply">
+            <label for="flowScope">Save these changes to</label>
+            <select id="flowScope"><option value="campaign">Every first ask in this campaign</option><option value="ask">Only this first ask</option></select>
+            <p class="hint seSmall" id="seScopeNote"></p>
           </div>
           <div class="btnRow">
-            <button class="control primary" id="saveFlow" type="button">Publish flow changes</button>
-            <button class="control" id="resetFlow" type="button">Restore default flow</button>
+            <button class="control primary" id="saveFlow" type="button">Publish this step</button>
+            <button class="control" id="resetFlow" type="button">Restore original wording &amp; buttons</button>
+            <button class="control danger" id="deleteNode" type="button">Delete this step</button>
+            <button class="control danger" id="removeask" type="button">Delete this first ask</button>
           </div>
+          <p class="seStatus" id="seStatus" role="status"></p>
         </div>
-        <div id="flowDiagram" aria-label="Conversation flow overview"></div>
       </div>
     </div>
 
-    <div class="card tabPanel" id="tabLib" role="tabpanel" hidden>
-      <h2>Import &amp; campaigns</h2>
-      <p class="hint">Upload .docx or .txt files as first asks in the selected campaign, or a .json campaign bundle.</p>
-      <label for="upload">Upload scripts</label><input type="file" id="upload" accept=".docx,.txt,.json" multiple>
+    <details class="card seMore" id="scriptMore">
+      <summary><strong>Campaigns, first asks, uploads &amp; backup</strong></summary>
       <div class="btnRow">
-        <button class="control" id="addcampaign" type="button">+ Add campaign</button>
-        <button class="control" id="export" type="button">Export backup bundle</button>
+        <button class="control" id="addask" type="button">+ New first ask</button>
+        <button class="control" id="addcampaign" type="button">+ New campaign</button>
+        <button class="control" id="export" type="button">Download backup</button>
+        <button class="control danger" id="resetAll" type="button">Restore the built-in script…</button>
       </div>
-    </div>
+      <label for="upload">Upload scripts</label>
+      <p class="hint seSmall">.docx or .txt files become first asks in the selected campaign. A .json backup restores campaigns.</p>
+      <input type="file" id="upload" accept=".docx,.txt,.json" multiple>
+    </details>
 
     <div class="secPanel" id="tabSched" hidden>
       <div class="card">
@@ -660,11 +641,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226v"></script>
-<script src="js/script-default.js?v=20261226v"></script>
-<script src="js/app.js?v=20261226v"></script>
-<script src="js/planned-giving-default.js?v=20261226v"></script>
-<script src="js/portal.js?v=20261226v"></script>
-<script src="js/game.js?v=20261226v"></script>
+<script src="js/config.js?v=20261226w"></script>
+<script src="js/script-default.js?v=20261226w"></script>
+<script src="js/app.js?v=20261226w"></script>
+<script src="js/planned-giving-default.js?v=20261226w"></script>
+<script src="js/portal.js?v=20261226w"></script>
+<script src="js/game.js?v=20261226w"></script>
 </body>
 </html>

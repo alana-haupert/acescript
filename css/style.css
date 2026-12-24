@@ -684,3 +684,21 @@ body.dragging .sessionEdit.fitOff .dropZone{border-color:#d0665a;background:#fdf
 .flagDlg textarea{width:100%;border:1px solid #cbd7df;border-radius:8px;padding:10px;font:inherit;box-sizing:border-box}
 @media print{.flagHint,.flagTag{display:none}}
 .repHeadBtns{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+/* Call script editor */
+.scriptEd .seIntro{margin:0 0 14px}.seGrid{display:grid;grid-template-columns:290px minmax(0,1fr);gap:24px}
+.seOutline{border-right:1px solid #dce4e9;padding-right:16px;max-height:calc(100vh - 140px);overflow:auto;position:sticky;top:16px;align-self:start}
+.seOutline .tocGroup{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:1px;color:#00709c;margin:14px 0 4px}.seOutline .tocGroup:first-child{margin-top:0}
+.seItem{display:block;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:9px;padding:7px 10px;margin:2px 0;font:inherit;color:var(--ink);cursor:pointer}
+.seItem strong{display:block;font-size:14px;line-height:1.3}.seItem small{display:block;font-size:12px;color:#607486}
+.seItem:hover{background:#f2f6f9}.seItem[aria-current=step]{background:#e8f6fd;border-color:#0086bb}.seItem.orphan small{color:#a3362b}
+.seAddStep{margin-top:12px;width:100%}
+.seStepHead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.seStepHead .tag{background:#fff4d6}
+.seSmall{font-size:13px;margin:2px 0 6px}
+.seChips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 6px;font-size:12px;color:var(--muted)}
+.seChip{border:1px dashed #9fc3d9;background:#f2faff;color:#0b5c84;border-radius:999px;padding:3px 10px;font:600 12px/1.4 inherit;cursor:pointer}.seChip:hover{background:#dff1fb}
+.admin .edge{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid #dce4e9;padding:8px;margin:8px 0;border-radius:9px;background:#fbfcfd}
+.admin .edge input,.admin .edge select{margin:0}.edgeArrow{font-size:12px;color:var(--muted)}.edgeTools{display:flex;gap:4px}.edgeTools .control{padding:6px 9px;font-size:13px}
+.seApply{margin-top:18px;padding:12px 14px;background:#f2faff;border:1px solid #b3e2f5;border-radius:10px}.seApply label{margin-top:0!important}.seApply .seSmall{margin:6px 0 0}
+.seStatus{margin:10px 0 0;font-size:14px;overflow-wrap:anywhere}.seStatus:empty{display:none}
+.seMore summary{cursor:pointer}.seMore[open] summary{margin-bottom:4px}
+@media(max-width:760px){.seGrid{grid-template-columns:1fr}.seOutline{position:static;border-right:0;padding-right:0;max-height:320px;border-bottom:1px solid #dce4e9;padding-bottom:12px}.admin .edge{grid-template-columns:1fr}.edgeArrow{display:none}}

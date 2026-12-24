@@ -30,7 +30,7 @@ const db = configured && window.supabase
   ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { storage: window.sessionStorage, detectSessionInUrl: false } })
   : null;
 
-function status(t) { $('status').textContent = t; }
+function status(t) { $('status').textContent = t; if ($('seStatus')) $('seStatus').textContent = t; }
 function markDirty() { dirty = true; $('draftBar').hidden = section !== 'scripts'; }
 function clearDirty() { dirty = false; $('draftBar').hidden = true; }
 function note(text, button) {
@@ -238,12 +238,11 @@ function options() {
   $('firstask').replaceChildren(...asks.map(a => new Option(a.name, a.id)));
   $('firstask').value = askId;
   syncAdminPick();
-  editFields();
   refreshFlowEditor();
 }
 
 $('campaign').onchange = () => { campaign = $('campaign').value; askId = campaigns[campaign]?.[0]?.id || ''; options(); go('intro', ''); };
-$('firstask').onchange = () => { askId = $('firstask').value; syncAdminPick(); editFields(); refreshFlowEditor(); render(); };
+$('firstask').onchange = () => { askId = $('firstask').value; syncAdminPick(); refreshFlowEditor(); render(); };
 
 /* ---------- Supervisor: pickers, tabs, draft tracking ---------- */
 function syncAdminPick() {
@@ -252,30 +251,28 @@ function syncAdminPick() {
     $(dst).value = $(src).value;
   }
 }
-$('adminCampaign').onchange = () => { $('campaign').value = $('adminCampaign').value; $('campaign').onchange(); };
-$('adminAsk').onchange = () => { $('firstask').value = $('adminAsk').value; $('firstask').onchange(); };
+$('adminCampaign').onchange = () => {
+  if (!seLeave()) { $('adminCampaign').value = campaign; return; } $('campaign').value = $('adminCampaign').value; $('campaign').onchange(); };
+$('adminAsk').onchange = () => {
+  if (!seLeave()) { $('adminAsk').value = askId; return; } $('firstask').value = $('adminAsk').value; $('firstask').onchange(); };
 
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
-  document.querySelectorAll('.tab').forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); $(x.dataset.tab).hidden = !on; });
-});
 
-// Supervisor tools sections. "Call scripts" holds the script tabs; the others are one panel each.
+// Supervisor tools sections. "Call scripts" holds the script editor; the others are one panel each.
 const SECTIONS = { scripts: null, schedule: 'tabSched', campaigns: 'tabCamp', planned: 'tabPG', announcement: 'tabHome', training: 'tabLinks', reports: 'tabReports', hours: 'tabHours', attendance: 'tabAttend', notes: 'tabNotes', timeoff: 'tabTimeOff', people: 'tabPeople' };
 let section = 'scripts';
 function showSection(sec) {
   section = sec in SECTIONS ? sec : section;
   const scripts = section === 'scripts';
   document.querySelectorAll('.secBtn').forEach(b => b.dataset.sec === section ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
-  $('scriptTabs').hidden = !scripts;
+  $('scriptEd').hidden = !scripts;
+  $('scriptMore').hidden = !scripts;
   document.querySelector('.pickRow').hidden = !scripts;
   $('draftBar').hidden = !scripts || !dirty;
-  const activeTab = document.querySelector('#scriptTabs .tab[aria-selected=true]');
-  for (const id of ['tabAsk', 'tabResp', 'tabFlow', 'tabLib']) $(id).hidden = !scripts || activeTab?.dataset.tab !== id;
   for (const [k, id] of Object.entries(SECTIONS)) if (id) $(id).hidden = k !== section;
 }
 
 // Typing in any editor counts as a draft, so the 30-second refresh won't wipe it.
-const draftFields = ['scriptname', 'editor', 'responseEditor', 'flowTitle', 'flowText'];
+const draftFields = ['scriptname', 'flowTitle', 'flowText'];
 $('editTools').addEventListener('input', e => {
   if (draftFields.includes(e.target.id) || e.target.closest('#flowEdges')) markDirty();
 });
@@ -286,158 +283,189 @@ function requireSupervisor() {
   return false;
 }
 
-/* ---------- Tab: First ask ---------- */
-function editFields() {
-  const a = selected();
-  $('scriptname').value = a?.name || '';
-  $('editor').value = a?.text || '';
-  editResponse();
-}
+/* ---------- Call script editor: one outline of steps + one step editor ---------- */
+// Wording of built-in steps lives in a.responses (and a.flow.nodes[id].script when a flow was
+// published); headings, buttons and custom steps live in a.flow.nodes. Data formats are unchanged.
+let seStep = 'ask';          // step open in the editor
+let seEdited = false;        // editor has changes to this step that are not published yet
+let seWasDirty = false;      // draft state before this step was opened, to undo a discarded edit
 
-$('saveask').onclick = async () => {
-  if (!requireSupervisor()) return;
-  const a = selected();
-  if (!a) { status('Select a first ask first.'); return; }
-  a.name = $('scriptname').value.trim() || a.name;
-  a.text = $('editor').value;
-  markDirty();
-  await persist('First ask published.');
-  options(); render();
-};
-
-$('removeask').onclick = async () => {
-  if (!requireSupervisor() || !selected() || !confirm('Delete this first ask?')) return;
-  campaigns[campaign] = campaigns[campaign].filter(a => a.id !== askId);
-  if (!campaigns[campaign].length) campaigns[campaign].push({ id: 'ask' + Date.now(), name: 'First Ask 1', text: '' });
-  markDirty();
-  await persist('First ask deleted.');
-  options(); render();
-};
-
-/* ---------- Tab: Response wording ---------- */
-$('responseStage').replaceChildren(...Object.entries(N).filter(([id]) => id !== 'ask').map(([id, n]) => new Option(n.title + ' (' + n.stage + ')', id)));
-$('responseStage').value = 'objection1';
-
-function editResponse() { $('responseEditor').value = responseText(selected(), $('responseStage').value); }
-function responseTargets() { return $('responseScope').value === 'campaign' ? (campaigns[campaign] || []) : [selected()].filter(Boolean); }
-$('responseStage').onchange = editResponse;
-$('responseScope').onchange = editResponse;
-
-$('saveResponse').onclick = async () => {
-  if (!requireSupervisor()) return;
-  const step = $('responseStage').value, text = $('responseEditor').value, targets = responseTargets();
-  if (!targets.length) return;
-  for (const a of targets) {
-    a.responses = a.responses || {};
-    a.responses[step] = text;
-    if (a.flow?.nodes?.[step]) a.flow.nodes[step].script = text;   // keep flow-editor wording in step
-  }
-  markDirty();
-  if (await persist('Response wording published for ' + targets.length + ' first ask(s).')) { editResponse(); refreshFlowEditor(); render(); }
-};
-
-$('resetResponse').onclick = async () => {
-  if (!requireSupervisor() || !confirm('Restore the original wording for this step in the selected scope?')) return;
-  const step = $('responseStage').value;
-  for (const a of responseTargets()) {
-    if (a.responses) delete a.responses[step];
-    if (a.flow?.nodes?.[step]) delete a.flow.nodes[step].script;
-  }
-  markDirty();
-  if (await persist('Original wording restored.')) { editResponse(); refreshFlowEditor(); render(); }
-};
-
-/* ---------- Tab: Branching flow ---------- */
 function flowTargets() { return $('flowScope').value === 'campaign' ? (campaigns[campaign] || []) : [selected()].filter(Boolean); }
 
+function seCustomized(a, id) {
+  if (id.startsWith('custom_')) return 'Custom step';
+  if (id === 'ask') return '';
+  const f = a?.flow?.nodes?.[id];
+  const words = f?.script !== undefined || (a?.responses && Object.prototype.hasOwnProperty.call(a.responses, id));
+  const shape = f && (f.title !== N[id]?.title || JSON.stringify(f.choices || []) !== JSON.stringify(N[id]?.choices || []));
+  return words || shape ? 'Edited' : '';
+}
+
+// Ask before throwing away typed changes. Returns false if the supervisor wants to keep them.
+function seLeave() {
+  if (!seEdited) return true;
+  if (!confirm('You have unpublished changes to this step. Discard them?')) return false;
+  seEdited = false;
+  if (!seWasDirty) clearDirty();
+  return true;
+}
+
+function seOpen(id) {
+  if (id === seStep && seEdited) return;
+  if (!seLeave()) return;
+  seStep = id;
+  loadFlowNode();
+  if (window.matchMedia('(max-width: 760px)').matches) $('seEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function refreshFlowEditor() {
-  const nodes = effectiveNodes(), old = $('flowNode').value;
-  $('flowNode').replaceChildren(...Object.entries(nodes).map(([id, n]) => new Option((n.title || id) + ' [' + id + ']', id)));
-  $('flowNode').value = nodes[old] ? old : 'ask';
+  if (!effectiveNodes()[seStep]) seStep = 'ask';
   loadFlowNode();
 }
 
+function seOutline() {
+  const nodes = effectiveNodes(), a = selected();
+  const order = stepOrder(nodes), reached = new Set();
+  for (const q = ['intro']; q.length;) { const id = q.shift(); if (reached.has(id) || !nodes[id]) continue; reached.add(id); q.push(...(nodes[id].choices || []).map(([, to]) => to)); }
+  const groups = new Map();
+  for (const id of order) { const st = nodes[id].stage || 'Other'; if (!groups.has(st)) groups.set(st, []); groups.get(st).push(id); }
+  const rank = s => { const i = STAGE_ORDER.indexOf(s); return i >= 0 ? i : STAGE_ORDER.indexOf('*'); };
+  const items = [];
+  for (const st of [...groups.keys()].sort((x, y) => rank(x) - rank(y))) {
+    const g = document.createElement('div'); g.className = 'tocGroup'; g.textContent = st; items.push(g);
+    for (const id of groups.get(st)) {
+      const n = nodes[id], b = document.createElement('button');
+      b.type = 'button'; b.className = 'seItem';
+      if (id === seStep) b.setAttribute('aria-current', 'step');
+      const t = document.createElement('strong'); t.textContent = stepTitle(id, n);
+      const s = document.createElement('small');
+      const k = (n.choices || []).length, mark = seCustomized(a, id);
+      s.textContent = [k ? k + ' button' + (k > 1 ? 's' : '') : 'Ends the call', mark, reached.has(id) ? '' : 'No button leads here'].filter(Boolean).join(' · ');
+      if (!reached.has(id)) b.classList.add('orphan');
+      b.append(t, s);
+      b.onclick = () => seOpen(id);
+      items.push(b);
+    }
+  }
+  const add = document.createElement('button');
+  add.type = 'button'; add.className = 'control seAddStep'; add.textContent = '+ New step';
+  add.onclick = () => { if (!seLeave()) return; const id = seNewStep(); if (id) { seStep = id; loadFlowNode(); $('flowText').focus(); } };
+  items.push(add);
+  $('seOutline').replaceChildren(...items);
+}
+
 function loadFlowNode() {
-  const id = $('flowNode').value, n = effectiveNodes()[id];
+  const nodes = effectiveNodes(), id = seStep, n = nodes[id], a = selected();
   if (!n) return;
+  const isAsk = id === 'ask', custom = id.startsWith('custom_');
+  $('seStage').textContent = n.stage || 'Step';
+  const mark = seCustomized(a, id);
+  $('seBadge').hidden = !mark; $('seBadge').textContent = mark;
+  $('seAskWrap').hidden = !isAsk;
+  $('seTitleWrap').hidden = isAsk;
+  $('scriptname').value = a?.name || '';
   $('flowTitle').value = n.title || '';
-  $('flowText').value = id === 'ask' ? (selected()?.text || '') : responseText(selected(), id);
+  $('flowTextLabel').textContent = isAsk ? 'First ask wording (exact approved text, saved for this first ask only)' : 'What the caller says';
+  $('flowText').placeholder = isAsk ? 'Paste the exact approved first ask here' : '';
+  $('flowText').value = isAsk ? (a?.text || '') : responseText(a, id);
   $('flowEdges').replaceChildren();
   (n.choices || []).forEach(([label, to]) => edgeRow(label, to));
-  diagram();
+  $('resetFlow').hidden = custom;
+  $('resetFlow').textContent = isAsk ? 'Restore original buttons' : 'Restore original wording & buttons';
+  $('deleteNode').hidden = !custom;
+  $('removeask').hidden = !isAsk;
+  seScopeNote();
+  seEdited = false; seWasDirty = dirty;
+  seOutline();
+}
+
+function seScopeNote() {
+  const many = (campaigns[campaign] || []).length;
+  $('seScopeNote').textContent = $('flowScope').value === 'campaign'
+    ? 'Applies to all ' + many + ' first ask' + (many === 1 ? '' : 's') + ' in "' + campaign + '".' + (seStep === 'ask' ? ' The first ask wording itself is only saved for "' + (selected()?.name || '') + '".' : '')
+    : 'Applies only to "' + (selected()?.name || '') + '".';
+}
+
+function seDestOptions(dest, value) {
+  dest.replaceChildren();
+  Object.entries(effectiveNodes()).forEach(([id, n]) => dest.add(new Option(stepTitle(id, n), id)));
+  dest.add(new Option('＋ New step…', '__new'));
+  dest.value = value;
 }
 
 function edgeRow(label = '', target = 'end') {
   const wrap = document.createElement('div'); wrap.className = 'edge';
   const input = document.createElement('input');
   input.placeholder = 'Button label (e.g. Not interested)'; input.value = label; input.setAttribute('aria-label', 'Response button label');
-  const dest = document.createElement('select'); dest.setAttribute('aria-label', 'Destination step');
-  Object.entries(effectiveNodes()).forEach(([id, n]) => dest.add(new Option(n.title || id, id)));
-  dest.value = target;
-  const del = document.createElement('button');
-  del.className = 'control'; del.textContent = 'Remove response'; del.type = 'button';
-  del.onclick = () => { wrap.remove(); markDirty(); };
-  wrap.append(input, dest, del);
+  const arrow = document.createElement('span'); arrow.className = 'edgeArrow'; arrow.textContent = 'opens';
+  const dest = document.createElement('select'); dest.setAttribute('aria-label', 'Step this button opens');
+  seDestOptions(dest, target);
+  let last = target;
+  dest.onchange = () => {
+    if (dest.value !== '__new') { last = dest.value; return; }
+    const id = seNewStep();
+    if (!id) { dest.value = last; return; }
+    for (const s of $('flowEdges').querySelectorAll('select')) seDestOptions(s, s === dest ? id : s.value);
+    last = id;
+  };
+  const tools = document.createElement('span'); tools.className = 'edgeTools';
+  const mk = (txt, title, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = 'control ' + cls; b.textContent = txt; b.title = title; b.setAttribute('aria-label', title); b.onclick = fn; tools.append(b); };
+  const changed = () => { seEdited = true; markDirty(); };
+  mk('↑', 'Move button up', () => { if (wrap.previousElementSibling) { wrap.parentNode.insertBefore(wrap, wrap.previousElementSibling); changed(); } });
+  mk('↓', 'Move button down', () => { if (wrap.nextElementSibling) { wrap.parentNode.insertBefore(wrap.nextElementSibling, wrap); changed(); } });
+  mk('Open step', 'Open the step this button leads to', () => { if (dest.value !== '__new') seOpen(dest.value); });
+  mk('✕', 'Remove this button', () => { wrap.remove(); changed(); }, 'danger');
+  wrap.append(input, arrow, dest, tools);
   $('flowEdges').append(wrap);
 }
 
-function diagram() {
-  const host = $('flowDiagram'), nodes = effectiveNodes();
-  const heading = document.createElement('strong');
-  heading.textContent = 'Flow overview — select a step to edit';
-  host.replaceChildren(heading);
-  Object.entries(nodes).forEach(([id, n]) => {
-    const card = document.createElement('div');
-    card.className = 'flowCard' + (id === $('flowNode').value ? ' active' : '');
-    const title = document.createElement('strong'); title.textContent = n.title || id;
-    const edges = document.createElement('small');
-    edges.textContent = (n.choices || []).map(([label, to]) => label + ' → ' + (nodes[to]?.title || to)).join(' · ') || 'No outgoing responses';
-    card.append(title, edges);
-    card.tabIndex = 0; card.setAttribute('role', 'button');
-    card.onclick = () => { $('flowNode').value = id; loadFlowNode(); };
-    card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); } };
-    host.append(card);
-  });
-}
-
-$('flowScope').onchange = refreshFlowEditor;
-$('flowNode').onchange = loadFlowNode;
-$('addEdge').onclick = () => { edgeRow('', 'end'); markDirty(); };
-
-$('addNode').onclick = () => {
-  if (!requireSupervisor()) return;
-  const a = selected(); if (!a) return;
-  const name = prompt('Name of new script step:');
-  if (!name?.trim()) return;
+// Adds an empty custom step to the selected first ask's draft. It is shared with the other
+// first asks when a step whose buttons lead to it is published "to every first ask".
+function seNewStep() {
+  if (!requireSupervisor()) return null;
+  const a = selected(); if (!a) return null;
+  const name = prompt('Name of the new step (e.g. "Already gave this year"):');
+  if (!name?.trim()) return null;
   const id = 'custom_' + Date.now().toString(36);
   const flow = flowSnapshot(a);
   flow.nodes[id] = { stage: 'Custom step', title: name.trim(), script: '', choices: [['Close the call', 'end']] };
   a.flow = flow;
   markDirty();
-  refreshFlowEditor();
-  $('flowNode').value = id; loadFlowNode();
-  status('New step added to your draft. Add a button that leads to it from another step, then publish flow changes to share.');
-};
+  seOutline();
+  status('New step "' + name.trim() + '" added to your draft. Make sure a button leads to it, then publish.');
+  return id;
+}
 
-$('deleteNode').onclick = () => {
+$('seChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-ins]'); if (!b) return;
+  const t = $('flowText'), s = t.selectionStart ?? t.value.length, en = t.selectionEnd ?? s;
+  t.setRangeText(b.dataset.ins, s, en, 'end'); t.focus();
+  t.dispatchEvent(new Event('input', { bubbles: true }));
+});
+$('seEditor').addEventListener('input', () => { seEdited = true; });
+$('flowScope').onchange = seScopeNote;
+$('addEdge').onclick = () => { edgeRow('', 'end'); seEdited = true; markDirty(); $('flowEdges').lastElementChild.querySelector('input').focus(); };
+
+$('deleteNode').onclick = async () => {
   if (!requireSupervisor()) return;
-  const id = $('flowNode').value;
+  const id = seStep;
   if (!id.startsWith('custom_')) { status('Built-in steps cannot be deleted.'); return; }
-  if (!confirm('Delete this custom step and remove buttons leading to it?')) return;
+  if (!confirm('Delete this step and remove the buttons leading to it? This uses the "Save these changes to" choice.')) return;
   const targets = flowTargets().filter(a => a.flow?.nodes?.[id]);
   for (const a of targets) {
     delete a.flow.nodes[id];
     for (const node of Object.values(a.flow.nodes)) node.choices = (node.choices || []).filter(c => c[1] !== id);
   }
-  markDirty();
-  refreshFlowEditor();
-  status('Step deleted from your draft (' + targets.length + ' first ask(s)). Publish flow changes to share.');
+  markDirty(); seEdited = false; seStep = 'ask';
+  await persist('Step deleted from ' + targets.length + ' first ask(s).');
+  refreshFlowEditor(); render();
 };
 
 $('saveFlow').onclick = async () => {
   if (!requireSupervisor()) return;
   const src = selected(); if (!src) return;
-  const id = $('flowNode').value, title = $('flowTitle').value.trim(), text = $('flowText').value;
+  const id = seStep, text = $('flowText').value;
+  const title = id === 'ask' ? (effectiveNodes(src)[id]?.title || 'First ask') : $('flowTitle').value.trim();
   if (!title) { status('Step heading is required.'); return; }
   const edges = [...$('flowEdges').children].map(w => [w.querySelector('input').value.trim(), w.querySelector('select').value]);
   if (edges.some(([label]) => !label)) { status('Every response button needs a label.'); return; }
@@ -451,7 +479,8 @@ $('saveFlow').onclick = async () => {
   // Apply only the edited step to each target, so other asks keep their own wording and customizations.
   const targets = flowTargets();
   for (const a of targets) {
-    if (a === src) { a.flow = srcFlow; if (id === 'ask') a.text = text; continue; }
+    if (id !== 'ask') { a.responses = a.responses || {}; a.responses[id] = text; }
+    if (a === src) { a.flow = srcFlow; if (id === 'ask') { a.text = text; a.name = $('scriptname').value.trim() || a.name; } continue; }
     const f = flowSnapshot(a);
     f.nodes[id] = { ...(f.nodes[id] || clone(srcFlow.nodes[id])), title, choices: clone(edges) };
     if (id !== 'ask') f.nodes[id].script = text;
@@ -465,16 +494,55 @@ $('saveFlow').onclick = async () => {
     }
     a.flow = f;
   }
+  if (!targets.includes(src) && id === 'ask') { src.text = text; src.name = $('scriptname').value.trim() || src.name; }
   markDirty();
-  const scopeNote = id === 'ask' && targets.length > 1 ? ' First ask wording was changed only for "' + src.name + '"; each ask keeps its own wording.' : '';
-  if (await persist('Flow published for ' + targets.length + ' first ask(s).' + scopeNote)) { options(); render(); }
+  seEdited = false;
+  if (await persist('"' + stepTitle(id, srcFlow.nodes[id]) + '" published for ' + targets.length + ' first ask(s).')) { options(); render(); }
 };
 
 $('resetFlow').onclick = async () => {
-  if (!requireSupervisor() || !confirm('Restore the original branching flow for the selected scope? Custom steps will be removed.')) return;
-  for (const a of flowTargets()) delete a.flow;
+  const id = seStep;
+  if (!requireSupervisor() || !N[id]) return;
+  const what = id === 'ask' ? 'buttons' : 'wording and buttons';
+  if (!confirm('Restore the original ' + what + ' for this step? This uses the "Save these changes to" choice.')) return;
+  const { script, ...structure } = N[id];
+  const targets = flowTargets();
+  for (const a of targets) {
+    if (id !== 'ask' && a.responses) delete a.responses[id];
+    if (a.flow?.nodes?.[id]) a.flow.nodes[id] = clone(structure);
+  }
+  markDirty(); seEdited = false;
+  if (await persist('Original ' + what + ' restored for ' + targets.length + ' first ask(s).')) { refreshFlowEditor(); render(); }
+};
+
+$('removeask').onclick = async () => {
+  if (!requireSupervisor() || !selected() || !confirm('Delete the first ask "' + selected().name + '"?')) return;
+  campaigns[campaign] = campaigns[campaign].filter(a => a.id !== askId);
+  if (!campaigns[campaign].length) campaigns[campaign].push({ id: 'ask' + Date.now(), name: 'First Ask 1', text: '' });
+  markDirty(); seEdited = false;
+  await persist('First ask deleted.');
+  options(); render();
+};
+
+$('resetAll').onclick = async () => {
+  if (!requireSupervisor()) return;
+  const all = $('flowScope').value === 'campaign', targets = flowTargets();
+  if (!confirm('Restore the built-in script for ' + (all ? 'every first ask in "' + campaign + '"' : '"' + (selected()?.name || '') + '" only') +
+    '? All edited wording, buttons and custom steps are removed. First ask wording is kept.\n\n(Change "Save these changes to" above to pick which.)')) return;
+  for (const a of targets) { delete a.flow; a.responses = {}; }
+  markDirty(); seEdited = false; seStep = 'ask';
+  if (await persist('Built-in script restored for ' + targets.length + ' first ask(s).')) { refreshFlowEditor(); render(); }
+};
+
+$('addask').onclick = () => {
+  if (!requireSupervisor() || !seLeave()) return;
+  addAsk('First Ask ' + ((campaigns[campaign] || []).length + 1), '');
   markDirty();
-  if (await persist('Default flow restored.')) { refreshFlowEditor(); render(); }
+  seStep = 'ask';
+  options(); render();
+  $('scriptMore').open = false;
+  $('scriptname').focus(); $('scriptname').select();
+  status('New first ask added to your draft. Give it a name and wording, then click Publish this step.');
 };
 
 /* ---------- Tab: Import & campaigns ---------- */
