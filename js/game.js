@@ -6,6 +6,7 @@
   const W = 900, H = 300, GROUND = 252;          // GROUND: where feet touch the sidewalk
   const NAVY = '#0f2439', USU = '#00263a', ACCENT = '#00a0df';
   const BEST_KEY = 'aceGameBest', LOOK_KEY = 'aceGameLook';
+  const TRIES_KEY = 'aceGameTries', TRIES_PER_DAY = 3;
   const BOSS_FIRST = 400, BOSS_EVERY = 600, BOSS_BONUS = 100;
 
   let overlay, canvas, ctx, raf = 0, running = false, over = false, started = false, panelOpen = false;
@@ -23,6 +24,21 @@
     return '#' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v + (amt < 0 ? v : 255 - v) * amt))).toString(16).padStart(2, '0')).join('');
   };
   const score = () => Math.floor(dist / 10) + bonus;
+
+  /* ---------- Three tries a day (counted on this device; resets at midnight) ---------- */
+  const today = () => new Date().toLocaleDateString('en-CA');
+  function triesUsed() {
+    try { const v = JSON.parse(localStorage.getItem(TRIES_KEY) || '{}'); return v.date === today() ? Math.max(0, +v.n || 0) : 0; } catch (e) { return 0; }
+  }
+  const triesLeft = () => Math.max(0, TRIES_PER_DAY - triesUsed());
+  const OUT_MSG = 'You have used all ' + TRIES_PER_DAY + ' tries for today. Come back tomorrow!';
+  function useTry() {
+    if (!triesLeft()) { overlay.querySelector('.gameMsg').textContent = OUT_MSG; return false; }
+    try { localStorage.setItem(TRIES_KEY, JSON.stringify({ date: today(), n: triesUsed() + 1 })); } catch (e) { /* storage blocked */ }
+    return true;
+  }
+  const runMsg = () => (triesLeft() ? triesText().replace(/^./, c => c.toUpperCase()) + '.' : 'This is your last try today!') + ' Jump: Space, ↑ or tap. Duck: ↓.';
+  const triesText = () => { const n = triesLeft(); return n + (n === 1 ? ' try' : ' tries') + ' left today'; };
 
   /* ---------- Sprite cache: everything is drawn once into a small canvas, then stamped each frame ---------- */
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -334,8 +350,8 @@
   }
   function jump() {
     if (panelOpen) return;
-    if (over) { reset(); return; }
-    if (!started) started = true;
+    if (over) { if (!useTry()) return; reset(); overlay.querySelector('.gameMsg').textContent = runMsg(); return; }
+    if (!started) { if (!useTry()) return; started = true; overlay.querySelector('.gameMsg').textContent = runMsg(); }
     if (player.onGround) { player.vy = -12.8; player.onGround = false; }
   }
   function spawn() {
@@ -351,7 +367,7 @@
   function lose(name) {
     over = true;
     if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage blocked */ } }
-    overlay.querySelector('.gameMsg').textContent = 'Call dropped by ' + name + '! Press Space or tap to call again.';
+    overlay.querySelector('.gameMsg').textContent = 'Call dropped by ' + name + '! ' + (triesLeft() ? 'Press Space or tap to call again (' + triesText() + ').' : 'That was your last try for today. Come back tomorrow!');
   }
 
   function step() {
@@ -445,7 +461,7 @@
     if (!started) {
       R(W / 2 - 10, 34, 420, 62, '#ffffffe6');
       text('Your shift starts at the ACE call center!', W / 2 + 200, 60, '800 18px system-ui, sans-serif', NAVY);
-      text('Press Space or tap to head out across campus.', W / 2 + 200, 84, '600 14px system-ui, sans-serif', '#33475b');
+      text(triesLeft() ? 'Press Space or tap to head out across campus. (' + triesText() + ')' : 'Out of tries for today. Come back tomorrow!', W / 2 + 200, 84, '600 14px system-ui, sans-serif', triesLeft() ? '#33475b' : '#a3362b');
     }
     if (over) { R(W / 2 - 130, 96, 260, 46, '#ffffffe6'); text('CALL DROPPED', W / 2, 128, '900 24px system-ui, sans-serif', '#a3362b'); }
   }
@@ -541,13 +557,13 @@
     if (e.key === 'Escape') { if (panelOpen) togglePanel(false); else close(); return; }
     if (panelOpen || (e.target.closest && e.target.closest('.gamePanel'))) return;   // let the panel's buttons work normally
     if ([' ', 'ArrowUp', 'w', 'W'].includes(e.key)) { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) jump(); }
-    if (['ArrowDown', 's', 'S'].includes(e.key)) { e.preventDefault(); player.duck = e.type === 'keydown'; if (!started && e.type === 'keydown') started = true; }
+    if (['ArrowDown', 's', 'S'].includes(e.key)) { e.preventDefault(); player.duck = e.type === 'keydown'; if (!started && e.type === 'keydown' && useTry()) started = true; }
   }
   function open() {
     if (!overlay) build();
     overlay.hidden = false; reset(); started = false;
     if (panelOpen) togglePanel(false);
-    overlay.querySelector('.gameMsg').textContent = 'Jump: Space, ↑ or tap. Duck: ↓. Watch out for Thistle!';
+    overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + '). Jump: Space, ↑ or tap. Duck: ↓. Watch out for Thistle!' : OUT_MSG;
     running = true; last = 0; acc = 0; raf = requestAnimationFrame(loop);
     overlay.querySelector('.gameClose').focus();
   }
@@ -558,7 +574,7 @@
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKey);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && running && started && !over) { over = true; overlay.querySelector('.gameMsg').textContent = 'Paused. Press Space or tap to start a new run.'; }
+    if (document.hidden && running && started && !over) { over = true; overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'Paused. Press Space or tap to start a new run (' + triesText() + ').' : 'Paused. ' + OUT_MSG; }
   });
 
   /* ---------- Secret ways in ---------- */
