@@ -506,3 +506,10 @@ header{flex-wrap:wrap;row-gap:10px}
 .repContact{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px}
 .repContact.yes{background:#e6f5fc;color:#00709c}.repContact.no{background:#fbe4e1;color:#8c2a20}
 .annFrom{margin:8px 0 0;font-size:14px;font-weight:700;color:#00709c}
+/* Secret game */
+.gameOverlay{position:fixed;inset:0;z-index:1000;background:#0f2439cc;display:flex;align-items:center;justify-content:center;padding:16px}
+.gameBox{background:white;border-radius:16px;padding:16px;width:min(760px,100%);box-shadow:0 20px 60px #0006}
+.gameHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.gameHead strong{font-size:18px;color:var(--navy)}
+.gameBox canvas{display:block;width:100%;height:auto;border-radius:10px;image-rendering:pixelated;touch-action:manipulation;cursor:pointer}
+.gameMsg{margin:10px 0 0;font-size:14px;color:var(--muted);text-align:center}
+@media print{.gameOverlay{display:none!important}}
