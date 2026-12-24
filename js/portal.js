@@ -1369,6 +1369,7 @@
   let annNewText = '';
   const myFirstName = () => (me?.name || '').trim().split(' ')[0];
   window.aceMyFirstName = myFirstName;   // lets the hidden game greet players by name
+  window.aceMyUserId = () => me?.id || '';   // lets the hidden game recognize accounts with unlimited tries
   const mountAnnText = () => { annNewText = ''; if ($('annFromIn')) $('annFromIn').value = myFirstName(); $('annTextWrap').replaceChildren(richField('Message', '', v => { annNewText = v; }, { rows: 4 })); };
   mountAnnText();
   $('annForm').onsubmit = async e => {
