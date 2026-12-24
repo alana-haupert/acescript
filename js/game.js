@@ -543,15 +543,12 @@
     P(4, 1, 10, 2, HAIR); P(4, 3, 1, 8, HAIR); P(13, 3, 1, 8, HAIR); P(9, 1, 1, 2, shade(HAIR, -0.2));   // center part
     P(3, 11, 2, 7, HAIR); P(13, 11, 2, 7, HAIR);                                 // hair over the shoulders
     P(5, 1, 3, 1, HL); P(11, 1, 2, 1, HL); P(13, 5, 1, 5, HL); P(4, 6, 1, 5, HL); P(13, 12, 1, 5, HL);
-    // face details on a finer 1px grid: big sparkly eyes with lashes, soft brows, rosy cheeks, a small smile
-    const D = (px, py, w, h, c) => R(x + px, y + py, w, h, c);
-    D(12, 9, 4, 1, '#b48d5c'); D(20, 9, 4, 1, '#b48d5c');                        // soft brows
-    D(12, 12, 4, 5, '#3a2e28'); D(20, 12, 4, 5, '#3a2e28');                      // eyes
-    D(13, 12, 2, 2, '#ffffff'); D(21, 12, 2, 2, '#ffffff');                      // sparkle
-    D(11, 11, 2, 1, '#3a2e28'); D(23, 11, 2, 1, '#3a2e28');                      // lashes
-    D(10, 17, 4, 2, '#f4a3a6'); D(22, 17, 4, 2, '#f4a3a6');                      // rosy cheeks
-    D(17, 16, 2, 1, '#e6b19f');                                                  // nose
-    D(14, 18, 1, 1, '#d4767b'); D(21, 18, 1, 1, '#d4767b'); D(15, 19, 6, 2, '#d4767b'); D(16, 19, 4, 1, '#ffffff');   // smile
+    // face in the same style as the other characters, with soft brows and rosy cheeks
+    P(6, 5, 2, 1, '#b48d5c'); P(10, 5, 2, 1, '#b48d5c');                         // brows
+    P(6, 6, 2, 1, '#3a2e28'); P(10, 6, 2, 1, '#3a2e28');                         // eyes
+    P(8, 7, 2, 1, '#eab39f');                                                    // nose
+    P(5, 8, 1, 1, '#f4a3a6'); P(12, 8, 1, 1, '#f4a3a6');                         // rosy cheeks
+    P(7, 9, 4, 1, '#ffffff');                                                    // smile
   }
   const drawAlanaCached = (x, y, f, wave) => {
     const sp = cached('al' + f + wave, () => outlined(paint(56, 84, () => drawAlana(10, 14, f, wave)), [['rgba(15,36,57,.7)', 1]]));
