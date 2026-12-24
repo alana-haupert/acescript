@@ -920,7 +920,7 @@
   function renderHome() {
     const hour = new Date().getHours();
     const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-    const first = (me?.name || '').split(' ')[0];
+    const first = window.aceMyFirstName ? window.aceMyFirstName() : (me?.name || '').split(' ')[0];
     $('homeTitle').textContent = hello + (first ? ', ' + first : '') + '!';
     $('homeDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     // "You're on the Afternoon shift today" when this person is on today's schedule.
