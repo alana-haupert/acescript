@@ -548,7 +548,7 @@
     P(6, 6, 2, 1, '#3a2e28'); P(10, 6, 2, 1, '#3a2e28');                         // eyes
     P(8, 7, 2, 1, '#eab39f');                                                    // nose
     P(5, 8, 1, 1, '#f4a3a6'); P(12, 8, 1, 1, '#f4a3a6');                         // rosy cheeks
-    P(7, 9, 4, 1, '#ffffff');                                                    // smile
+    P(7, 9, 4, 1, '#e0707e');                                                    // pink lips
   }
   const drawAlanaCached = (x, y, f, wave) => {
     const sp = cached('al' + f + wave, () => outlined(paint(56, 84, () => drawAlana(10, 14, f, wave)), [['rgba(15,36,57,.7)', 1]]));
