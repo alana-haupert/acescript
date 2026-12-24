@@ -290,7 +290,10 @@ let seStep = 'ask';          // step open in the editor
 let seEdited = false;        // editor has changes to this step that are not published yet
 let seWasDirty = false;      // draft state before this step was opened, to undo a discarded edit
 
-function flowTargets() { return $('flowScope').value === 'campaign' ? (campaigns[campaign] || []) : [selected()].filter(Boolean); }
+function flowTargets() {
+  const s = $('flowScope').value;
+  return s === 'all' ? Object.values(campaigns).flat() : s === 'campaign' ? (campaigns[campaign] || []) : [selected()].filter(Boolean);
+}
 
 function seCustomized(a, id) {
   if (id.startsWith('custom_')) return 'Custom step';
@@ -380,10 +383,13 @@ function loadFlowNode() {
 }
 
 function seScopeNote() {
-  const many = (campaigns[campaign] || []).length;
-  $('seScopeNote').textContent = $('flowScope').value === 'campaign'
-    ? 'Applies to all ' + many + ' first ask' + (many === 1 ? '' : 's') + ' in "' + campaign + '".' + (seStep === 'ask' ? ' The first ask wording itself is only saved for "' + (selected()?.name || '') + '".' : '')
-    : 'Applies only to "' + (selected()?.name || '') + '".';
+  const s = $('flowScope').value, many = flowTargets().length, plural = many === 1 ? '' : 's';
+  const askNote = seStep === 'ask' ? ' The first ask wording itself is only saved for "' + (selected()?.name || '') + '".' : '';
+  $('seScopeNote').textContent = s === 'all'
+    ? 'Changes the general script: applies to all ' + many + ' script' + plural + ' in every campaign. New campaigns start from it too.' + askNote
+    : s === 'campaign'
+      ? 'Applies to all ' + many + ' first ask' + plural + ' in "' + campaign + '".' + askNote
+      : 'Applies only to "' + (selected()?.name || '') + '".';
 }
 
 function seDestOptions(dest, value) {
@@ -526,8 +532,8 @@ $('removeask').onclick = async () => {
 
 $('resetAll').onclick = async () => {
   if (!requireSupervisor()) return;
-  const all = $('flowScope').value === 'campaign', targets = flowTargets();
-  if (!confirm('Restore the built-in script for ' + (all ? 'every first ask in "' + campaign + '"' : '"' + (selected()?.name || '') + '" only') +
+  const s = $('flowScope').value, targets = flowTargets();
+  if (!confirm('Restore the built-in script for ' + (s === 'all' ? 'every script in every campaign' : s === 'campaign' ? 'every first ask in "' + campaign + '"' : '"' + (selected()?.name || '') + '" only') +
     '? All edited wording, buttons and custom steps are removed. First ask wording is kept.\n\n(Change "Save these changes to" above to pick which.)')) return;
   for (const a of targets) { delete a.flow; a.responses = {}; }
   markDirty(); seEdited = false; seStep = 'ask';
@@ -573,7 +579,7 @@ $('asSave').onclick = async () => {
   const list = campaigns[camp] || [];
   if (list.some(a => a.name.trim().toLowerCase() === name.toLowerCase())) { say('"' + name + '" already exists in ' + camp + '. Pick another name, or edit it in the steps below.'); return; }
   // New scripts reuse the campaign's customized steps; an empty placeholder first ask is replaced.
-  const model = list[0];
+  const model = list[0] || (campaigns[campaign] || [])[0];
   const ask = { id: newId(), name, text, responses: clone(model?.responses || {}) };
   if (model?.flow) ask.flow = clone(model.flow);
   const placeholder = list.length === 1 && !list[0].text.trim() && /^First Ask \d+$/.test(list[0].name);
