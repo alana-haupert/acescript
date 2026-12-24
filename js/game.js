@@ -7,11 +7,13 @@
   const NAVY = '#0f2439', USU = '#00263a', ACCENT = '#00a0df';
   const BEST_KEY = 'aceGameBest', LOOK_KEY = 'aceGameLook';
   const TRIES_KEY = 'aceGameTries', TRIES_PER_DAY = 3;
-  const BOSS_FIRST = 400, BOSS_EVERY = 600, BOSS_BONUS = 100;
+  const LEVEL_KEY = 'aceGameLevel';
+  const BOSS_FIRST = 1000, BOSS_EVERY = 600, BOSS_BONUS = 100;
 
   let overlay, canvas, ctx, raf = 0, running = false, over = false, started = false, panelOpen = false;
   let t = 0, speed = 0, dist = 0, bonus = 0, best = +(localStorage.getItem(BEST_KEY) || 0);
   let player, obstacles, spawnIn, clouds, trees, buildings, last = 0, nextBuilding = 0;
+  let ending = null;   // Level 1's ending scene, once Thistle has been outrun
   let boss = null, warning = 0, nextBossAt = BOSS_FIRST, flash = '', flashFor = 0;
 
   /* ---------- Drawing helpers ---------- */
@@ -338,7 +340,7 @@
 
   /* ---------- Game state ---------- */
   function reset() {
-    speed = 6; dist = 0; bonus = 0; t = 0; over = false;
+    speed = 6; dist = 0; bonus = 0; t = 0; over = false; ending = null;
     boss = null; warning = 0; nextBossAt = BOSS_FIRST; flash = ''; flashFor = 0;
     player = { x: 300, y: GROUND - 52, vy: 0, duck: false, onGround: true };
     obstacles = []; spawnIn = 110;
@@ -350,6 +352,10 @@
   }
   function jump() {
     if (panelOpen) return;
+    if (ending) {
+      if (!ending.done) { if (ending.arrived) ending.arrived = Math.min(ending.arrived, ending.t - END_LINE.length * TYPE); return; }   // tap to show the whole line
+      if (!useTry()) return; reset(); overlay.querySelector('.gameMsg').textContent = runMsg(); return;
+    }
     if (over) { if (!useTry()) return; reset(); overlay.querySelector('.gameMsg').textContent = runMsg(); return; }
     if (!started) { if (!useTry()) return; started = true; overlay.querySelector('.gameMsg').textContent = runMsg(); }
     if (player.onGround) { player.vy = -12.8; player.onGround = false; }
@@ -370,16 +376,69 @@
     overlay.querySelector('.gameMsg').textContent = 'Call dropped by ' + name + '! ' + (triesLeft() ? 'Press Space or tap to call again (' + triesText() + ').' : 'That was your last try for today. Come back tomorrow!');
   }
 
+  /* ---------- End of Level 1: the campus slows to a stop, Thistle trots back and asks for help ---------- */
+  const END_LINE = 'You have passed my test, but I need help, can you find Jonathan Young to help me fundraise for a new pasture?';
+  const TYPE = 1.6, THISTLE_STOP = 470;          // frames per letter; where Thistle stops to talk
+  function startEnding() {
+    ending = { t: 0, x: W + 40, arrived: 0, done: false };
+    flash = ''; flashFor = 0;
+    overlay.querySelector('.gameMsg').textContent = 'Thistle has something to say…';
+  }
+  function stepEnding() {
+    const e = ending; e.t++;
+    speed = Math.max(0, speed - 0.12);
+    if (!e.arrived) { e.x -= 3 + speed * 0.4; if (e.x <= THISTLE_STOP) { e.x = THISTLE_STOP; e.arrived = e.t; } }
+    else if (!e.done && e.t - e.arrived > END_LINE.length * TYPE + 90) finishLevel();
+  }
+  function finishLevel() {
+    ending.done = true;
+    try { if (+(localStorage.getItem(LEVEL_KEY) || 1) < 2) localStorage.setItem(LEVEL_KEY, '2'); } catch (e) { /* storage blocked */ }
+    if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage blocked */ } }
+    overlay.querySelector('.gameMsg').textContent = 'Level 1 complete! Levels 2 and 3 are coming soon. ' +
+      (triesLeft() ? 'Press Space or tap to play again (' + triesText() + ').' : 'Come back tomorrow to play again.');
+  }
+  function wrap(str, maxW) {
+    const lines = []; let line = '';
+    str.split(' ').forEach(w => { const tryLine = line ? line + ' ' + w : w; if (ctx.measureText(tryLine).width > maxW && line) { lines.push(line); line = w; } else line = tryLine; });
+    if (line) lines.push(line);
+    return lines;
+  }
+  function roundBox(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function drawEnding() {
+    const e = ending;
+    const hop = e.arrived ? -Math.abs(Math.sin(e.t / 9)) * (e.done ? 2 : 4) : -Math.abs(Math.sin(e.t / 5)) * 6;
+    drawObstacle({ kind: THISTLE, x: e.x }, GROUND - THISTLE.h + hop, e.arrived ? 0 : Math.floor(e.t / 6) % 2);
+    if (!e.arrived) return;
+    // speech bubble, typed out a letter at a time
+    const FONT = '700 16px system-ui, sans-serif', bx = 230, by = 36, bw = 440;
+    ctx.font = FONT; const lines = wrap(END_LINE, bw - 36), bh = 40 + lines.length * 22;
+    const tipX = e.x + 26, tipY = GROUND - THISTLE.h + hop + 4;
+    roundBox(bx, by, bw, bh, 14); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = NAVY; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tipX - 4, by + bh - 2); ctx.lineTo(tipX + 22, by + bh - 2); ctx.lineTo(tipX, tipY); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tipX - 4, by + bh + 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tipX + 22, by + bh + 1); ctx.stroke();
+    text('THISTLE', bx + 18, by + 22, '900 12px system-ui, sans-serif', ACCENT, 'left');
+    let left = Math.min(END_LINE.length, Math.floor((e.t - e.arrived) / TYPE));
+    lines.forEach((ln, i) => { const show = ln.slice(0, Math.max(0, left)); left -= ln.length + 1; if (show) text(show, bx + 18, by + 44 + i * 22, FONT, NAVY, 'left'); });
+    if (e.done) {
+      roundBox(24, 150, 236, 62, 10); ctx.fillStyle = '#1d6b3e'; ctx.fill();
+      text('LEVEL 1 COMPLETE!', 142, 176, '900 18px system-ui, sans-serif', '#fff');
+      text('Levels 2 and 3 coming soon', 142, 198, '700 13px system-ui, sans-serif', '#d7f5e3');
+    }
+  }
+
   function step() {
     t++;
     if (flashFor > 0) flashFor--;
     if (!started || over) return;
-    speed = Math.min(14, 6 + dist / 1000);
+    if (ending) stepEnding(); else speed = Math.min(14, 6 + dist / 1000);
     dist += speed;
     const h = player.duck && player.onGround ? 30 : 52;
     player.vy += player.duck && !player.onGround ? 1.6 : 0.65;
     player.y += player.vy;
     if (player.y >= GROUND - h) { player.y = GROUND - h; player.vy = 0; player.onGround = true; }
+    if (!ending) {
     // boss: a warning first, then Thistle charges once the sidewalk is clear
     if (!boss && !warning && score() >= nextBossAt) warning = 110;
     if (warning > 0) { warning--; if (warning === 0) { boss = { kind: THISTLE, x: W + 30, y: GROUND - THISTLE.h, passed: false }; nextBossAt += BOSS_EVERY; } }
@@ -390,7 +449,8 @@
       boss.x -= speed * 1.3 + 1.5;
       boss.hop = -Math.abs(Math.sin(t / 7)) * 8;
       if (!boss.passed && boss.x + THISTLE.w < player.x) { boss.passed = true; bonus += BOSS_BONUS; flash = 'You outran Thistle! +' + BOSS_BONUS; flashFor = 100; }
-      if (boss.x < -120) { boss = null; spawnIn = 45; }
+      if (boss.x < -120) { boss = null; startEnding(); }
+    }
     }
     clouds.forEach(c => { c.x -= speed * 0.06; if (c.x < -90) c.x += W + 180; });
     trees.forEach(tr => { tr.x -= speed * 0.3; if (tr.x < -60) { tr.x += 9 * 120; tr.kind = Math.floor(Math.random() * 3); } });
@@ -399,6 +459,7 @@
     const lastB = buildings[buildings.length - 1];
     const end = lastB ? lastB.x + BLDG[lastB.type].w : 0;
     if (end < W + 100) { const type = CYCLE[nextBuilding++ % CYCLE.length]; buildings.push({ type, x: end + 70 + Math.random() * 70 }); }
+    if (ending) return;
     // collisions, with boxes trimmed a little so it feels fair
     const ducking = player.duck && player.onGround, pw = ducking ? 40 : 24, px = player.x + (ducking ? 2 : 4);
     for (const o of obstacles) if (hits(px, player.y, pw, h, o, o.y)) { lose(o.kind.name); return; }
@@ -451,8 +512,15 @@
     const f = Math.floor(t / 6) % 2;
     obstacles.forEach(o => drawObstacle(o, o.y, f));
     if (boss) drawObstacle(boss, boss.y + (boss.hop || 0), Math.floor(t / 4) % 2);
+    if (ending) drawEnding();
     const ducking = player.duck && player.onGround;
-    drawCallerCached(player.x, player.y, ducking, player.onGround && started && !over ? f : 0, !player.onGround);
+    drawCallerCached(player.x, player.y, ducking, player.onGround && started && !over && !(ending && speed < 0.5) ? f : 0, !player.onGround);
+    if (!ending) {   // Level 1 progress toward Thistle
+      text('LEVEL 1', 14, 24, '900 14px system-ui, sans-serif', NAVY, 'left');
+      R(80, 14, 150, 11, 'rgba(255,255,255,.8)'); R(80, 14, 150 * Math.min(1, score() / BOSS_FIRST), 11, ACCENT);
+      ctx.strokeStyle = NAVY; ctx.lineWidth = 1.5; ctx.strokeRect(80.5, 14.5, 150, 11);
+      text('Thistle', 238, 24, '800 12px system-ui, sans-serif', NAVY, 'left');
+    }
     text('Best ' + String(best).padStart(5, '0') + '    Score ' + String(score()).padStart(5, '0'), W - 14, 24, '800 15px system-ui, sans-serif', NAVY, 'right');
     if (warning > 0 && Math.floor(warning / 10) % 2 === 0) {
       R(W / 2 - 190, 40, 380, 40, '#a3362b'); text('⚠ BOSS: Thistle is charging! Jump!', W / 2, 66, '900 17px system-ui, sans-serif', '#fff');
@@ -563,7 +631,7 @@
     if (!overlay) build();
     overlay.hidden = false; reset(); started = false;
     if (panelOpen) togglePanel(false);
-    overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + '). Jump: Space, ↑ or tap. Duck: ↓. Watch out for Thistle!' : OUT_MSG;
+    overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + '). Jump: Space, ↑ or tap. Duck: ↓. Outrun Thistle to finish Level 1!' : OUT_MSG;
     running = true; last = 0; acc = 0; raf = requestAnimationFrame(loop);
     overlay.querySelector('.gameClose').focus();
   }
@@ -574,7 +642,7 @@
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKey);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && running && started && !over) { over = true; overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'Paused. Press Space or tap to start a new run (' + triesText() + ').' : 'Paused. ' + OUT_MSG; }
+    if (document.hidden && running && started && !over && !ending) { over = true; overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'Paused. Press Space or tap to start a new run (' + triesText() + ').' : 'Paused. ' + OUT_MSG; }
   });
 
   /* ---------- Secret ways in ---------- */
