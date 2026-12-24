@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261223s">
+<link rel="stylesheet" href="css/style.css?v=20261223u">
 </head>
 <body>
 <header>
@@ -210,6 +210,14 @@
     <a class="control supOnly editLink" href="#supervisor/training" hidden>✎ Edit training</a>
   </div>
   <div id="stepList"></div>
+  <div class="card binderCard">
+    <div>
+      <h2>Training binder</h2>
+      <p class="hint">The ACE handbook: policies, training, schedule, payroll, attendance and practice for common objections.</p>
+    </div>
+    <button class="control primary" id="binderOpen" type="button">Open training binder (PDF) ↗</button>
+    <p class="binderStatus" id="binderStatus" role="status"></p>
+  </div>
   <div id="linkList"></div>
 </section>
 
@@ -494,6 +502,16 @@
         <button class="control" id="addStep" type="button">+ Add step</button>
       </div>
       <div class="card">
+        <h2>Training binder</h2>
+        <p class="hint">The PDF behind the "Open training binder" button. Only signed-in staff can open it. Uploading a new PDF replaces the old one right away; no need to publish.</p>
+        <div class="binderUpload">
+          <input id="binderFile" type="file" accept="application/pdf,.pdf">
+          <button class="control primary" id="binderUp" type="button">Upload PDF</button>
+          <button class="control" id="binderView" type="button">View current binder ↗</button>
+        </div>
+        <p class="pubStatus" id="binderUpStatus" role="status"></p>
+      </div>
+      <div class="card">
         <h2>Training sites</h2>
         <p class="hint">Listed below the steps. Use the group to put links under headings; leave it empty to list a link under "General".</p>
       </div>
@@ -606,10 +624,10 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261223s"></script>
-<script src="js/script-default.js?v=20261223s"></script>
-<script src="js/app.js?v=20261223s"></script>
-<script src="js/planned-giving-default.js?v=20261223s"></script>
-<script src="js/portal.js?v=20261223s"></script>
+<script src="js/config.js?v=20261223u"></script>
+<script src="js/script-default.js?v=20261223u"></script>
+<script src="js/app.js?v=20261223u"></script>
+<script src="js/planned-giving-default.js?v=20261223u"></script>
+<script src="js/portal.js?v=20261223u"></script>
 </body>
 </html>

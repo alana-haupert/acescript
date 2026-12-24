@@ -25,7 +25,7 @@
       note: 'CallerMax training is renewed at the beginning of each semester, so you’ll complete it again at the start of every new semester.' }
   ];
 
-  const SCHED_REMINDER = 'Want to pick up an extra shift or change shifts? Let your shift lead know first. Each shift can have up to 6 people, including the lead.';
+  const SCHED_REMINDER = 'Want to pick up an extra shift or change shifts? First, let your lead know. Each shift can have up to 6 people, including the lead.';
   const MAX_PER_SHIFT = 6;
   // People on a shift, counting the lead and each caller once.
   const shiftSize = s => new Set([s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person.toLowerCase()).filter(Boolean)).size;
@@ -157,7 +157,7 @@
       return {
         campaigns: (Array.isArray(d.campaigns) ? d.campaigns : []).filter(isObj).map(c => ({
           id: c.id || newId(), name: c.name || '', start: c.start || '', end: c.end || '',
-          goalDollars: c.goalDollars || '', goalDonors: c.goalDonors || '', overview: c.overview || '', audience: c.audience || '',
+          goalDollars: c.goalDollars || '', goalDonors: c.goalDonors || '', firstAsk: c.firstAsk || '', secondAsk: c.secondAsk || '', overview: c.overview || '', audience: c.audience || '',
           funds: (Array.isArray(c.funds) ? c.funds : []).filter(isObj).map(f => ({ name: f.name || '', points: f.points || '', url: f.url || '' })),
           links: (Array.isArray(c.links) ? c.links : []).filter(isObj).map(l => ({ name: l.name || '', url: l.url || '' }))
         }))
@@ -543,6 +543,8 @@
     if (d) out.push(['Dates', d]);
     if (c.goalDollars) out.push(['Dollar goal', c.goalDollars]);
     if (c.goalDonors) out.push(['Donor goal', c.goalDonors]);
+    if (c.firstAsk) out.push(['First ask', c.firstAsk]);
+    if (c.secondAsk) out.push(['Second ask', c.secondAsk]);
     return out;
   }
   function metaRow(c) {
@@ -681,6 +683,41 @@
     }
     $('pgCues').replaceChildren(...cues);
   }
+
+  /* ---------- Training binder (private PDF in storage) ---------- */
+  const BINDER = { bucket: 'ace-files', path: 'training-binder.pdf' };
+  async function openBinder(statusId) {
+    const status = $(statusId);
+    status.textContent = '';
+    if (!db || !me) { status.textContent = 'Sign in to open the training binder.'; return; }
+    // Open the tab now, while the click still counts, so pop-up blockers allow it.
+    const w = window.open('', '_blank');
+    if (w) { try { w.document.title = 'Training binder'; w.document.body.textContent = 'Opening the training binder…'; } catch (e) { /* cross-origin */ } }
+    const { data: d, error } = await db.storage.from(BINDER.bucket).createSignedUrl(BINDER.path, 3600);
+    if (error || !d || !d.signedUrl) {
+      if (w) w.close();
+      status.textContent = /not.?found|object/i.test(error && error.message || '')
+        ? 'The training binder has not been uploaded yet.' : 'Could not open the training binder. ' + (error ? error.message : '');
+      return;
+    }
+    if (w) w.location.href = d.signedUrl; else location.href = d.signedUrl;
+  }
+  async function uploadBinder() {
+    const status = $('binderUpStatus');
+    const file = $('binderFile').files[0];
+    if (!file) { status.textContent = 'Choose a PDF first.'; return; }
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) { status.textContent = 'That file is not a PDF.'; return; }
+    if (file.size > 20 * 1024 * 1024) { status.textContent = 'That PDF is over 20 MB. Please make it smaller.'; return; }
+    $('binderUp').disabled = true; status.textContent = 'Uploading…';
+    const { error } = await db.storage.from(BINDER.bucket).upload(BINDER.path, file, { upsert: true, contentType: 'application/pdf', cacheControl: '60' });
+    $('binderUp').disabled = false;
+    if (error) { status.textContent = 'Upload failed: ' + error.message; return; }
+    $('binderFile').value = '';
+    status.textContent = 'Uploaded ' + file.name + '. Everyone now gets this version.';
+  }
+  $('binderOpen').onclick = () => openBinder('binderStatus');
+  $('binderView').onclick = () => openBinder('binderUpStatus');
+  $('binderUp').onclick = uploadBinder;
 
   /* ---------- Training page (stored as "links") ---------- */
   function renderLinks() {
@@ -892,7 +929,9 @@
         field('Start date', 'date', c.start, v => { c.start = v; dirtyNow(); }),
         field('End date', 'date', c.end, v => { c.end = v; dirtyNow(); }),
         field('Dollar goal', 'text', c.goalDollars, v => { c.goalDollars = v; dirtyNow(); }, { placeholder: 'e.g., $25,000' }),
-        field('Donor goal', 'text', c.goalDonors, v => { c.goalDonors = v; dirtyNow(); }, { placeholder: 'e.g., 300 donors' })
+        field('Donor goal', 'text', c.goalDonors, v => { c.goalDonors = v; dirtyNow(); }, { placeholder: 'e.g., 300 donors' }),
+        field('First ask', 'text', c.firstAsk, v => { c.firstAsk = v; dirtyNow(); }, { placeholder: 'e.g., $50' }),
+        field('Second ask', 'text', c.secondAsk, v => { c.secondAsk = v; dirtyNow(); }, { placeholder: 'e.g., $25' })
       );
       card.append(g1,
         field('Overview: what this campaign is and why it matters', 'textarea', c.overview, v => { c.overview = v; dirtyNow(); }, { rows: 4 }),
@@ -925,7 +964,7 @@
     }));
   }
   $('addCamp').onclick = () => {
-    drafts.campaigns.campaigns.push({ id: newId(), name: '', start: '', end: '', goalDollars: '', goalDonors: '', overview: '', audience: '', funds: [], links: [] });
+    drafts.campaigns.campaigns.push({ id: newId(), name: '', start: '', end: '', goalDollars: '', goalDonors: '', firstAsk: '', secondAsk: '', overview: '', audience: '', funds: [], links: [] });
     markDirtyKey('campaigns'); renderCampaignEditor();
   };
 

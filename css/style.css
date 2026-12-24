@@ -455,3 +455,9 @@ header{flex-wrap:wrap;row-gap:10px}
 .capNote.over{color:#a3362b;font-weight:700}
 @media print{.schedReminder{display:none}}
 .admin #schedReminderIn{min-height:0}
+.binderCard{display:grid;grid-template-columns:1fr auto;gap:8px 20px;align-items:center}.binderCard .hint{margin:0}.binderCard .control{text-decoration:none}.binderStatus{grid-column:1/-1;margin:0;color:#a3362b;font-size:14px}.binderStatus:empty{display:none}.binderUpload{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}.admin .binderUpload input[type=file]{width:auto;flex:1 1 240px}
+@media(max-width:760px){.binderCard{grid-template-columns:1fr}.binderCard .control{justify-self:start}}
+@media print{.binderCard{display:none}}
+/* Phones and narrow windows: let the nav wrap onto more lines instead of widening the page */
+.headRight{min-width:0}.topNav{flex-wrap:wrap;min-width:0}.topNav a{white-space:nowrap}
+@media(max-width:760px){.topNav{gap:4px}.topNav a{padding:6px 10px}}
