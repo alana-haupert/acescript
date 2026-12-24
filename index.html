@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226p">
+<link rel="stylesheet" href="css/style.css?v=20261226q">
 </head>
 <body>
 <header>
@@ -56,7 +56,7 @@
     </div>
   </div>
   <section class="card toNotice" id="homeTimeOff" hidden aria-labelledby="homeTimeOffTitle">
-    <h2 id="homeTimeOffTitle">Time off update</h2>
+    <h2 id="homeTimeOffTitle">Time off and availability update</h2>
     <div id="homeTimeOffList"></div>
   </section>
   <section class="card announce" id="homeAnnounce" hidden aria-labelledby="annTitle">
@@ -310,10 +310,10 @@
     </fieldset>
     <label for="avNotes">Comments about your availability</label>
     <textarea id="avNotes" class="repNotes" rows="3" maxlength="2000" placeholder="e.g., Not available Tuesdays after March 1; can only work until 7pm on Thursdays"></textarea>
-    <div class="btnRow"><button class="control primary" id="avSave" type="button">Save availability</button></div>
+    <div class="btnRow"><button class="control primary" id="avSave" type="button">Send for approval</button></div>
     <p class="pubStatus" id="avStatus" role="status"></p>
     <h3 class="avLogTitle">Your availability record</h3>
-    <p class="hint">Each time you save, it's kept here so you and your supervisor can see what changed.</p>
+    <p class="hint">Every change you send is kept here, with whether a supervisor approved it.</p>
     <div id="avMyLog"></div>
   </div>
 </section>
@@ -611,8 +611,9 @@
       <div id="toList"></div>
       <div class="card">
         <h2>Availability</h2>
-        <p class="hint">What callers and leads said they can work, from the portal questionnaire and the check-in form. Each shift lists who is available; their comments are below. When someone answers in the portal, that replaces their check-in form answers. The schedule editor uses this to suggest who to put on each shift.</p>
+        <p class="hint">What callers and leads said they can work, from the portal questionnaire and the check-in form. Each shift lists who is available; their comments are below. When someone answers in the portal, that replaces their check-in form answers. Changes they send wait for your approval at the top; only approved availability is used here and in the schedule editor’s suggestions.</p>
         <p class="pubStatus" id="avListStatus" role="status"></p>
+        <div id="avPending"></div>
         <div id="avSummary"></div>
         <div id="avPeople"></div>
       </div>
@@ -661,11 +662,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226p"></script>
-<script src="js/script-default.js?v=20261226p"></script>
-<script src="js/app.js?v=20261226p"></script>
-<script src="js/planned-giving-default.js?v=20261226p"></script>
-<script src="js/portal.js?v=20261226p"></script>
-<script src="js/game.js?v=20261226p"></script>
+<script src="js/config.js?v=20261226q"></script>
+<script src="js/script-default.js?v=20261226q"></script>
+<script src="js/app.js?v=20261226q"></script>
+<script src="js/planned-giving-default.js?v=20261226q"></script>
+<script src="js/portal.js?v=20261226q"></script>
+<script src="js/game.js?v=20261226q"></script>
 </body>
 </html>

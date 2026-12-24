@@ -1931,7 +1931,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
 
   // Supervisors: unread count, and the list.
   let unreadNotes = 0;
-  let pendingTimeOff = 0;
+  let pendingTimeOff = 0, pendingAvail = 0;
   function showUnread(n) {
     unread = n;
     $('repBadge').hidden = !n; $('repBadge').textContent = n;
@@ -1939,13 +1939,14 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   }
   function homeSupNote() {
     if (me?.role !== 'supervisor') return;
-    const n = unread, m = unreadNotes, t = pendingTimeOff, parts = [];
+    const n = unread, m = unreadNotes, t = pendingTimeOff, v = pendingAvail, parts = [];
     if (t) parts.push(t + ' time off request' + (t === 1 ? '' : 's') + ' to review');
+    if (v) parts.push(v + ' availability change' + (v === 1 ? '' : 's') + ' to approve');
     if (n) parts.push(n + ' unread shift report' + (n === 1 ? '' : 's'));
     if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's') + ' from leads');
-    $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nothing new: no time off requests, shift reports or notes waiting. Leading a shift yourself? You can send a report too.';
-    $('homeReportLink').textContent = t ? 'Review time off →' : n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
-    $('homeReportLink').href = t ? '#supervisor/timeoff' : n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
+    $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nothing new: no time off requests, availability changes, shift reports or notes waiting. Leading a shift yourself? You can send a report too.';
+    $('homeReportLink').textContent = t ? 'Review time off →' : v ? 'Review availability →' : n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
+    $('homeReportLink').href = t || v ? '#supervisor/timeoff' : n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
   }
   async function repCountUnread() {
     if (!supervisor || !db) return;
@@ -2340,7 +2341,8 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   // Remembered per browser; a changed decision counts as new.
   const SEEN_KEY = 'aceSeenTimeOff';
   const seenDecisions = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) || '[]')); } catch (e) { return new Set(); } };
-  const decisionKey = r => r.id + ':' + r.status + ':' + (r.decided_at || '');
+  const decisionKey = r => (r.slots ? 'av:' : '') + r.id + ':' + r.status + ':' + (r.decided_at || '');
+  function markAvSeen(rows) { markDecisionsSeen(rows.filter(r => r.decided_at && (r.status === 'approved' || r.status === 'denied'))); }
   function markDecisionsSeen(rows) {
     const s = seenDecisions();
     rows.filter(r => r.status === 'approved' || r.status === 'denied').forEach(r => s.add(decisionKey(r)));
@@ -2352,14 +2354,17 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     const { data: rows, error } = await db.from('ace_time_off').select('id,start_date,end_date,shift,status,reply,decided_at')
       .eq('user_id', me.id).in('status', ['approved', 'denied']).gte('decided_at', since).order('decided_at', { ascending: false });
     if (error) return;
+    const { data: avRows } = await db.from('ace_availability_log').select('id,slots,status,reply,decided_at,created_at')
+      .eq('user_id', me.id).in('status', ['approved', 'denied']).gte('decided_at', since).order('decided_at', { ascending: false });
     const seen = seenDecisions();
-    const fresh = rows.filter(r => !seen.has(decisionKey(r)));
+    const fresh = rows.concat(avRows || []).filter(r => !seen.has(decisionKey(r)));
     $('toNavBadge').hidden = !fresh.length; $('toNavBadge').textContent = fresh.length;
     $('homeTimeOff').hidden = !fresh.length;
     $('homeTimeOffList').replaceChildren(...fresh.map(r => {
       const box = el('div', 'toNote ' + r.status);
       const p = el('p');
-      p.append(document.createTextNode('Your time off request for '), el('strong', null, toWhen(r)), document.createTextNode(' was '), el('span', 'toPill ' + r.status, r.status === 'approved' ? 'Approved' : 'Denied'), document.createTextNode('.'));
+      if (r.slots) p.append(document.createTextNode('Your availability change from '), el('strong', null, new Date(r.created_at).toLocaleDateString()), document.createTextNode(' was '), el('span', 'toPill ' + r.status, r.status === 'approved' ? 'Approved' : 'Not approved'), document.createTextNode('.'));
+      else p.append(document.createTextNode('Your time off request for '), el('strong', null, toWhen(r)), document.createTextNode(' was '), el('span', 'toPill ' + r.status, r.status === 'approved' ? 'Approved' : 'Denied'), document.createTextNode('.'));
       box.append(p);
       if (r.reply) { const q = el('p', 'toReply'); q.append(el('strong', null, 'Supervisor: '), document.createTextNode(r.reply)); box.append(q); }
       box.append(smallBtn('Got it', '', () => { markDecisionsSeen([r]); toCheckDecisions(); }));
@@ -2432,71 +2437,130 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   }
   const avShort = k => { const [d, l] = k.split('|'); return d.slice(0, 3) + ' ' + l.toLowerCase(); };
   // Each saved version, newest first, with what changed from the one before.
-  function avHistory(rows, onEdit) {
+  const AV_STATUS = { pending: ['pending', 'Waiting for approval'], approved: ['approved', 'Approved'], denied: ['denied', 'Not approved'], replaced: ['cancelled', 'Replaced by a newer change'], cancelled: ['cancelled', 'Cancelled'] };
+  const avSorted = list => [...list].sort((a, b) => avDayOrder(a) - avDayOrder(b));
+  function avChange(slots, base, notes) {   // what a version adds and removes, compared with the approved availability before it
+    const ch = el('p', 'avLogChange');
+    if (!base) { ch.append(el('span', 'hint', 'First time sent.')); return ch; }
+    const added = avSorted((slots || []).filter(k => !(base.slots || []).includes(k)));
+    const removed = avSorted((base.slots || []).filter(k => !(slots || []).includes(k)));
+    if (added.length) ch.append(el('span', 'avAdd', '+ ' + added.map(avShort).join(', ')));
+    if (removed.length) ch.append(el('span', 'avDel', '− ' + removed.map(avShort).join(', ')));
+    if (!added.length && !removed.length) ch.append(el('span', 'hint', (base.notes || '') !== (notes || '') ? 'Same shifts; comments changed.' : 'No changes.'));
+    return ch;
+  }
+  // Each version sent, newest first. opts.onEdit / opts.onCancel only on a person's own record.
+  function avHistory(rows, opts = {}) {
     if (!rows || !rows.length) return el('p', 'emptyNote', 'Nothing sent yet.');
     const ul = el('ul', 'avLog');
+    const currentId = (rows.find(r => !r.deleted && (r.status || 'approved') === 'approved') || {}).id;
     rows.forEach((r, i) => {
-      const prev = rows[i + 1];
       const li = el('li');
       const head = el('div', 'avLogHead');
       head.append(el('strong', null, new Date(r.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })));
-      if (r.deleted) { head.append(el('span', 'toPill denied', 'Deleted')); li.append(head, el('p', 'avLogSlots', 'Deleted their availability.')); ul.append(li); return; }
-      if (i === 0) head.append(el('span', 'toPill approved', 'Current'));
+      if (r.deleted) { head.append(el('span', 'toPill denied', 'Deleted')); li.append(head, el('p', 'avLogSlots', 'Availability deleted.')); ul.append(li); return; }
+      const st = r.status || 'approved';
+      if (st === 'approved' && r.id === currentId) head.append(el('span', 'toPill approved', 'Current'));
+      else { const [cls, label] = AV_STATUS[st] || ['cancelled', st]; head.append(el('span', 'toPill ' + cls, label)); }
       li.append(head, el('p', 'avLogSlots', avSlotsText(r.slots)));
-      if (prev && prev.deleted) { const ch = el('p', 'avLogChange'); ch.append(el('span', 'hint', 'Sent again after deleting.')); li.append(ch); }
-      else if (prev) {
-        const added = (r.slots || []).filter(k => !(prev.slots || []).includes(k)).sort((a, b) => avDayOrder(a) - avDayOrder(b));
-        const removed = (prev.slots || []).filter(k => !(r.slots || []).includes(k)).sort((a, b) => avDayOrder(a) - avDayOrder(b));
-        const ch = el('p', 'avLogChange');
-        if (added.length) ch.append(el('span', 'avAdd', '+ ' + added.map(avShort).join(', ')));
-        if (removed.length) ch.append(el('span', 'avDel', '− ' + removed.map(avShort).join(', ')));
-        if (!added.length && !removed.length) ch.append(el('span', 'hint', (r.notes || '') !== (prev.notes || '') ? 'Same shifts; comments changed.' : 'No changes.'));
-        li.append(ch);
-      } else { const ch = el('p', 'avLogChange'); ch.append(el('span', 'hint', 'First time sent.')); li.append(ch); }
+      const base = rows.slice(i + 1).find(x => !x.deleted && (x.status || 'approved') === 'approved');
+      li.append(avChange(r.slots, base, r.notes));
       if (r.notes) li.append(el('p', 'avNote', '“' + r.notes + '”'));
-      if (onEdit && i > 0) { const row = el('div', 'btnRow'); row.append(smallBtn('Edit this version', null, () => onEdit(r), 'Edit your availability from ' + new Date(r.created_at).toLocaleDateString())); li.append(row); }
+      if (r.reply) { const q = el('p', 'toReply'); q.append(el('strong', null, 'Supervisor: '), document.createTextNode(r.reply)); li.append(q); }
+      const btns = el('div', 'btnRow');
+      if (opts.onCancel && st === 'pending') btns.append(smallBtn('Cancel request', null, () => opts.onCancel(r)));
+      if (opts.onEdit && r.id !== opts.inForm) btns.append(smallBtn('Edit this version', null, () => opts.onEdit(r), 'Edit your availability from ' + new Date(r.created_at).toLocaleDateString()));
+      if (btns.childElementCount) li.append(btns);
       ul.append(li);
     });
     return ul;
   }
 
   let avMine = null;
+  const avSame = (x, y) => avSorted(x.slots || []).join() === avSorted(y.slots || []).join() && (x.notes || '').trim() === (y.notes || '').trim();
   async function loadMyAvailability() {
     if (!db || !me) return;
-    const { data: row, error } = await db.from('ace_availability').select('slots,notes,updated_at').eq('user_id', me.id).maybeSingle();
+    const [{ data: row, error }, { data: log }] = await Promise.all([
+      db.from('ace_availability').select('slots,notes,updated_at').eq('user_id', me.id).maybeSingle(),
+      db.from('ace_availability_log').select('id,slots,notes,created_at,deleted,status,reply,decided_at').eq('user_id', me.id).order('created_at', { ascending: false }).limit(50)]);
     if (error) { $('avStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not load your availability.'; }
+    const pending = (log || []).find(r => r.status === 'pending');
     avMine = row || { slots: [], notes: '' };
-    const has = new Set(avMine.slots || []);
+    const shown = pending || avMine;
+    const fill = v => {
+      const want = new Set(v.slots || []);
+      $('avGrid').querySelectorAll('input[type=checkbox]').forEach(bx => { bx.checked = want.has(bx.value); });
+      $('avNotes').value = v.notes || '';
+    };
     $('avGrid').replaceChildren(avTable((td, c, day) => {
       const lab = el('label', 'avBox');
-      const box = el('input'); box.type = 'checkbox'; box.value = c.key; box.checked = has.has(c.key);
+      const box = el('input'); box.type = 'checkbox'; box.value = c.key;
       box.setAttribute('aria-label', day + ' ' + c.key.split('|')[1] + (c.time ? ', ' + c.time : ''));
       lab.append(box, el('span', null, c.time || 'Available'));
       td.append(lab);
     }));
-    $('avNotes').value = avMine.notes || '';
-    const { data: log } = await db.from('ace_availability_log').select('slots,notes,created_at,deleted').eq('user_id', me.id).order('created_at', { ascending: false }).limit(50);
-    $('avMyLog').replaceChildren(avHistory(log || [], r => {
-      // copy an older version into the form; saving it makes it the current one (the record itself never changes)
-      const want = new Set(r.slots || []);
-      $('avGrid').querySelectorAll('input[type=checkbox]').forEach(bx => { bx.checked = want.has(bx.value); });
-      $('avNotes').value = r.notes || '';
-      $('avStatus').textContent = 'Your availability from ' + new Date(r.created_at).toLocaleDateString() + ' is filled in above. Make any changes, then press Save availability.';
-      $('avCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    fill(shown);
+    const approvedId = ((log || []).find(r => !r.deleted && (r.status || 'approved') === 'approved') || {}).id;
+    $('avMyLog').replaceChildren(avHistory(log || [], {
+      inForm: pending ? pending.id : approvedId,
+      onEdit: r => {   // copy an older version into the form; sending it makes a new request (the record never changes)
+        fill(r);
+        $('avStatus').textContent = 'Your availability from ' + new Date(r.created_at).toLocaleDateString() + ' is filled in above. Make any changes, then press Send for approval.';
+        $('avCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      },
+      onCancel: async r => {
+        if (!confirm('Cancel this availability change? Your approved availability stays the same.')) return;
+        const { error: e } = await db.rpc('ace_availability_cancel', { p_id: r.id });
+        $('avStatus').textContent = e ? 'Could not cancel: ' + e.message : 'Cancelled. Your approved availability hasn’t changed.';
+        loadMyAvailability();
+      }
     }));
-    $('avUpdated').textContent = row?.updated_at ? 'Last saved ' + new Date(row.updated_at).toLocaleString() + '. Change it any time your availability changes.' : 'Let us know when you can work. Update it any time your schedule changes (a new semester, a new job, classes).';
+    markAvSeen(log || []); toCheckDecisions();
+    $('avUpdated').textContent = pending
+      ? 'You sent a change on ' + new Date(pending.created_at).toLocaleDateString() + '. It’s waiting for a supervisor to approve it; until then you’re scheduled using your approved availability. Sending another change replaces this one.'
+      : row?.updated_at ? 'Your approved availability is shown below. If it changes, update it and send it for approval.'
+      : 'Let us know when you can work. A supervisor will approve it. Send a change any time your schedule changes (a new semester, a new job, classes).';
   }
   $('avSave').onclick = async () => {
     if (!db || !me) return;
     const slots = [...$('avGrid').querySelectorAll('input:checked')].map(b => b.value);
     const notes = $('avNotes').value.trim();
-    $('avStatus').textContent = 'Saving…';
-    const { error } = await db.from('ace_availability').upsert({ user_id: me.id, slots, notes }, { onConflict: 'user_id' });
-    if (error) { $('avStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not save: ' + error.message; return; }
-    $('avStatus').textContent = 'Saved. Your supervisor can see it now.';
-    if (supervisor) { loadAvailability(); loadEdAvail(); }
+    if (avMine && (avMine.slots?.length || avMine.notes) && avSame({ slots, notes }, avMine)) { $('avStatus').textContent = 'That’s the same as your approved availability, so there’s nothing to send.'; return; }
+    if (!slots.length && !confirm('You haven’t checked any shifts. Send that you aren’t available for any shifts?')) return;
+    $('avStatus').textContent = 'Sending…';
+    const { error } = await db.from('ace_availability_log').insert({ user_id: me.id, slots, notes });
+    if (error) { $('avStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not send: ' + error.message; return; }
+    $('avStatus').textContent = 'Sent for approval. You’ll see the supervisor’s answer here and on your home page.';
+    if (supervisor) { loadAvailability(); toCountPending(); }
     loadMyAvailability();
   };
+
+  // Supervisors: changes waiting for approval, oldest first.
+  function renderAvPending(list, rows) {
+    const nameOf = id => { const s = list.staff.find(x => x.user_id === id); return (s?.name || '').trim() || (s?.email || '').split('@')[0] || 'Someone'; };
+    if (!rows.length) { $('avPending').replaceChildren(); return; }
+    const ul = el('ul', 'avPeopleList avPendingList');
+    rows.forEach(r => {
+      const li = el('li');
+      const cur = list.find(x => x.source === 'portal' && x.user_id === r.user_id);
+      li.append(el('strong', null, nameOf(r.user_id)), el('span', 'hint', ' · sent ' + new Date(r.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
+      li.append(el('p', 'avLogSlots', avSlotsText(r.slots)), avChange(r.slots, cur || null, r.notes));
+      if (r.notes) li.append(el('p', 'avNote', '“' + r.notes + '”'));
+      const btns = el('div', 'btnRow');
+      const decide = async (ok) => {
+        let reply = '';
+        if (!ok) { reply = prompt('Not approving ' + nameOf(r.user_id) + '’s availability change. Add a note for them (optional):', ''); if (reply === null) return; }
+        const { error } = await db.rpc('ace_availability_decide', { p_id: r.id, p_approve: ok, p_reply: reply });
+        loadEdAvail(); toCountPending();
+        await loadAvailability();
+        $('avListStatus').textContent = error ? 'Could not save: ' + error.message : ok ? 'Approved. ' + nameOf(r.user_id) + '’s availability is updated.' : 'Marked not approved. ' + nameOf(r.user_id) + ' will see ' + (reply ? 'your note.' : 'that it wasn’t approved.');
+      };
+      btns.append(smallBtn('Approve', 'primary', () => decide(true)), smallBtn('Not approved', 'danger', () => decide(false)));
+      li.append(btns);
+      ul.append(li);
+    });
+    $('avPending').replaceChildren(el('h3', null, 'Availability changes waiting for approval (' + rows.length + ')'), ul);
+  }
 
   // Supervisors: who is available for each shift, plus everyone's comments.
   async function loadAvailability() {
@@ -2504,7 +2568,8 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     const list = await loadAvailAll();
     if (!list) return;
     $('avListStatus').textContent = '';
-    const { data: logRows } = await db.from('ace_availability_log').select('user_id,slots,notes,created_at,deleted').order('created_at', { ascending: false }).limit(1000);
+    const { data: logRows } = await db.from('ace_availability_log').select('id,user_id,slots,notes,created_at,deleted,status,reply,decided_at').order('created_at', { ascending: false }).limit(1000);
+    renderAvPending(list, (logRows || []).filter(r => r.status === 'pending').reverse());
     const logBy = new Map();
     (logRows || []).forEach(r => { if (!logBy.has(r.user_id)) logBy.set(r.user_id, []); logBy.get(r.user_id).push(r); });
     $('avSummary').replaceChildren(avTable((td, c, day) => {
@@ -2545,10 +2610,13 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   // Supervisors
   async function toCountPending() {
     if (!supervisor || !db) return;
-    const { count, error } = await db.from('ace_time_off').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+    const [{ count, error }, { count: avCount }] = await Promise.all([
+      db.from('ace_time_off').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      db.from('ace_availability_log').select('id', { count: 'exact', head: true }).eq('status', 'pending')]);
     if (error) return;
-    pendingTimeOff = count || 0;
-    $('toBadge').hidden = !pendingTimeOff; $('toBadge').textContent = pendingTimeOff;
+    pendingTimeOff = count || 0; pendingAvail = avCount || 0;
+    const both = pendingTimeOff + pendingAvail;
+    $('toBadge').hidden = !both; $('toBadge').textContent = both;
     homeSupNote();
   }
   async function loadTimeOff() {
