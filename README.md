@@ -13,7 +13,7 @@ Everything on the site requires signing in.
 | Level | What they can do |
 | --- | --- |
 | Caller | View everything: home, calling guide, schedule, campaigns, planned giving, training; request time off |
-| Lead | Same as a caller, plus the Shift report page (mark who was on time, late, called off (with a required reason) or a no-show) and the Notes page (send a note to the ACE manager) |
+| Lead | Same as a caller, plus the Shift report page (mark who was on time, late, called off (with a required reason) or a no-show (with a required "did you try to contact them?" answer)) and the Notes page (send a note to the ACE manager) |
 | Supervisor | Also edit scripts, the schedule, campaign info and planned giving and the training page, post home page announcements, and add, reset or remove people |
 
 - Founding supervisors, always supervisors: alana.haupert@usu.edu and jonathan.young@usu.edu.

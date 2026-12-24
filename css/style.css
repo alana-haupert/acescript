@@ -497,3 +497,11 @@ header{flex-wrap:wrap;row-gap:10px}
 .campGroup{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#00709c;margin:22px 0 10px}
 .campGroup:first-child{margin-top:4px}.campGroup.past{color:var(--muted)}
 .campGroupCount{font-size:11px;letter-spacing:0;background:#e6f5fc;color:#00709c;border-radius:999px;padding:1px 8px}.campGroup.past .campGroupCount{background:#eef1f4;color:var(--muted)}
+/* No-show follow-up question */
+.repAsk{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:0;padding:8px 12px;border:1px solid #e3a59d;border-radius:10px;background:#fdf3f1}
+.repAsk legend{float:left;font-size:14px;font-weight:700;color:#8c2a20;margin-right:8px;padding:0}
+.askOpt{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:650;cursor:pointer}
+.repRow .askOpt input{width:auto;margin:0}
+.repAsk.missing{outline:2px solid #a3362b;outline-offset:1px}
+.repContact{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px}
+.repContact.yes{background:#e6f5fc;color:#00709c}.repContact.no{background:#fbe4e1;color:#8c2a20}

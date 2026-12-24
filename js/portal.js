@@ -414,7 +414,7 @@
           const person = entry(text).person;
           const r = att.status.get(key + '|' + person.toLowerCase());
           const off = att.offFor(person, date, shiftName(s));
-          if (r && r.status === 'absent' && !off) return { cls: 'absent', tag: 'No-show', title: person + ' did not come in' };
+          if (r && r.status === 'absent' && !off) return { cls: 'absent', tag: 'No-show', title: person + ' did not come in' + (contactText(r) ? ' (' + contactText(r).toLowerCase() + ')' : '') };
           if (r && r.status === 'calledoff' && !off) return { cls: 'calledoff', tag: 'Called off', title: person + ' called off' + (r.note ? ': ' + r.note : '') };
           if (off) return { cls: 'off', tag: 'Time off', title: person + ' had approved time off' };
           if (r && r.status === 'late') return { cls: 'late', tag: r.minutes ? 'Late ' + r.minutes + 'm' : 'Late', title: person + ' came in late' };
@@ -472,7 +472,7 @@
         if (!a.name || !(a.status in rank)) continue;
         const k = r.shift_date + '|' + r.shift_key + '|' + a.name.trim().toLowerCase();
         const prev = status.get(k);
-        if (!prev || rank[a.status] > rank[prev.status]) status.set(k, { status: a.status, minutes: +a.minutes || 0, note: a.note || '' });
+        if (!prev || rank[a.status] > rank[prev.status]) status.set(k, { status: a.status, minutes: +a.minutes || 0, note: a.note || '', contacted: a.contacted || '' });
       }
     }
     // Same name matching as the Attendance page: a full name, or a first name only one person has.
@@ -1531,6 +1531,7 @@
     (att || []).forEach(a => { if (c[a.status] != null) c[a.status]++; });
     return [c.present + ' on time', c.late + ' late', ...(c.calledoff ? [c.calledoff + ' called off'] : []), c.absent + ' no-show'].join(' · ');
   }
+const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.contacted === 'no' ? 'Lead did not try to reach them' : '';
   function statusText(a) { return a.status === 'late' && a.minutes ? 'Late ' + a.minutes + ' min' : (STATUS[a.status] || a.status); }
 
   function repFillShifts() {
@@ -1561,7 +1562,7 @@
       const { data: row } = await db.from('ace_shift_reports').select('attendance,notes,updated_at,reviewed_at')
         .eq('shift_date', date).eq('shift_key', shiftKey(s)).eq('lead_id', me.id).maybeSingle();
       if (row && repLoadedFor === date + '|' + shiftKey(s)) {
-        repRows = (row.attendance || []).map(a => ({ name: a.name || '', hint: a.hint || '', status: a.status || 'present', minutes: a.minutes || '', note: a.note || '' }));
+        repRows = (row.attendance || []).map(a => ({ name: a.name || '', hint: a.hint || '', status: a.status || 'present', minutes: a.minutes || '', note: a.note || '', contacted: a.contacted || '' }));
         $('repNotes').value = row.notes || '';
         $('repLoaded').textContent = 'You already sent this report (' + new Date(row.updated_at).toLocaleString() + (row.reviewed_at ? ', read by a supervisor' : '') + '). Sending again updates it.';
       }
@@ -1603,6 +1604,17 @@
       note.oninput = () => { r.note = note.value; note.classList.toggle('missing', off && !note.value.trim()); };
       if (off && r.missing && !r.note.trim()) note.classList.add('missing');
       row.append(who, seg, mins, note);
+      if (r.status === 'absent') {
+        const ask = el('fieldset', 'repAsk' + (r.askMissing && !r.contacted ? ' missing' : ''));
+        ask.append(el('legend', null, 'Did you try to call or contact ' + (r.name.trim() || 'them') + '?'));
+        const g = 'ask_' + newId();
+        [['yes', 'Yes'], ['no', 'No']].forEach(([v, t]) => {
+          const lab = el('label', 'askOpt'); const rb = el('input'); rb.type = 'radio'; rb.name = g; rb.value = v; rb.checked = r.contacted === v;
+          rb.onchange = () => { r.contacted = v; ask.classList.remove('missing'); };
+          lab.append(rb, document.createTextNode(' ' + t)); ask.append(lab);
+        });
+        row.append(ask);
+      }
       if (r.added) row.append(smallBtn('✕', 'danger', () => { repRows.splice(i, 1); repDrawPeople(); }, 'Remove ' + (r.name || 'this person')));
       return row;
     }));
@@ -1616,7 +1628,8 @@
     if (!date) { $('repStatus').textContent = 'Choose the date of the shift.'; return; }
     const attendance = repRows.filter(r => r.name.trim()).map(r => ({
       name: r.name.trim(), hint: r.hint || '', status: r.status,
-      minutes: r.status === 'late' && +r.minutes > 0 ? Math.round(+r.minutes) : null, note: r.note.trim()
+      minutes: r.status === 'late' && +r.minutes > 0 ? Math.round(+r.minutes) : null, note: r.note.trim(),
+      ...(r.status === 'absent' ? { contacted: r.contacted || '' } : {})
     }));
     if (!attendance.length && !$('repNotes').value.trim()) { $('repStatus').textContent = 'Add at least one person or a note before sending.'; return; }
     const noReason = repRows.filter(r => r.name.trim() && r.status === 'calledoff' && !r.note.trim());
@@ -1625,6 +1638,14 @@
       repDrawPeople();
       $('repStatus').textContent = 'Add a reason for ' + noReason.map(r => r.name.trim()).join(', ') + ' calling off.';
       $('repPeople').querySelector('.repNote.missing')?.focus();
+      return;
+    }
+    const noAnswer = repRows.filter(r => r.name.trim() && r.status === 'absent' && !r.contacted);
+    if (noAnswer.length) {
+      repRows.forEach(r => { r.askMissing = noAnswer.includes(r); });
+      repDrawPeople();
+      $('repStatus').textContent = 'Answer whether you tried to contact ' + noAnswer.map(r => r.name.trim()).join(', ') + '.';
+      $('repPeople').querySelector('.repAsk.missing input')?.focus();
       return;
     }
     $('repSend').disabled = true;
@@ -1735,6 +1756,7 @@
         att.slice().sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3)).forEach(a => {
           const line = el('div', 'repAttRow');
           line.append(el('span', 'repName', a.name), el('span', 'repPill ' + (a.status || ''), statusText(a)));
+          if (a.status === 'absent' && contactText(a)) line.append(el('span', 'repContact ' + a.contacted, contactText(a)));
           if (a.note) line.append(el('span', 'repAttNote', (a.status === 'calledoff' ? 'Reason: ' : '') + a.note));
           list.append(line);
         });
@@ -1892,7 +1914,7 @@
         const slot = r.shift_date + '|' + (range || r.shift_key);
         const prev = people.get(k).slots.get(slot);
         if (!prev || rank[a.status] > rank[prev.status])
-          people.get(k).slots.set(slot, { date: r.shift_date, shift: r.shift_label, status: a.status, minutes: +a.minutes || 0, note: a.note || '' });
+          people.get(k).slots.set(slot, { date: r.shift_date, shift: r.shift_label, status: a.status, minutes: +a.minutes || 0, note: a.note || '', contacted: a.contacted || '' });
       }
     }
     attRows = [...people.values()].map(p => {
@@ -1929,6 +1951,7 @@
           li.append(el('span', 'repPill ' + (x.status === 'excused' ? 'present' : x.status), x.status === 'late' ? 'Late' + (x.minutes ? ' ' + x.minutes + ' min' : '') : x.status === 'absent' ? 'No-show' : x.status === 'calledoff' ? 'Called off' : 'Excused'),
             document.createTextNode(' ' + longDate(x.date) + ' · ' + x.shift));
           if (x.status === 'excused') li.append(el('span', 'hint', ' (approved time off)'));
+          if (x.status === 'absent' && contactText(x)) li.append(el('span', 'hint', ' (' + contactText(x).toLowerCase() + ')'));
           if (x.note) li.append(el('span', 'attNote', (x.status === 'calledoff' ? ' — Reason: ' : ' — ') + x.note));
           ul.append(li);
         });
@@ -1950,8 +1973,8 @@
     const out = [['Name', 'Shifts', 'On time', 'Late', 'Minutes late', 'Called off', 'No-shows', 'Excused'].map(q).join(',')];
     attRows.forEach(p => out.push([p.name, p.shifts, p.present, p.late, p.minutes, p.calledoff, p.absent, p.excused].map(q).join(',')));
     out.push('');
-    out.push(['Name', 'Date', 'Shift', 'What happened', 'Minutes late', 'Note'].map(q).join(','));
-    attRows.forEach(p => p.list.filter(x => x.status !== 'present').forEach(x => out.push([p.name, x.date, x.shift, x.status === 'absent' ? 'No-show' : x.status === 'late' ? 'Late' : x.status === 'calledoff' ? 'Called off' : 'Excused', x.minutes || '', x.note].map(q).join(','))));
+    out.push(['Name', 'Date', 'Shift', 'What happened', 'Minutes late', 'Lead tried to contact', 'Note'].map(q).join(','));
+    attRows.forEach(p => p.list.filter(x => x.status !== 'present').forEach(x => out.push([p.name, x.date, x.shift, x.status === 'absent' ? 'No-show' : x.status === 'late' ? 'Late' : x.status === 'calledoff' ? 'Called off' : 'Excused', x.minutes || '', x.status === 'absent' ? (x.contacted === 'yes' ? 'Yes' : x.contacted === 'no' ? 'No' : '') : '', x.note].map(q).join(','))));
     const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv' }));
     a.download = 'ACE attendance ' + $('attFrom').value + ' to ' + $('attTo').value + '.csv';
     document.body.append(a); a.click(); a.remove();
