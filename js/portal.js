@@ -1573,7 +1573,7 @@
   window.aceMyFirstName = () => { const n = myFirstName() || (me?.email || '').split('@')[0].split(/[._-]/)[0]; return n ? n[0].toUpperCase() + n.slice(1) : ''; };
   window.aceMyUserId = () => me?.id || '';   // lets the hidden game recognize accounts with unlimited tries
   // Aggie Dash leaderboard: save a finished run, and read the whole-game top scores (both need a signed-in staff member).
-  window.aceGameScore = async (level, score, coins) => { if (!me || !db) return false; const { error } = await db.from('ace_game_scores').insert({ level, score, coins }); return !error; };
+  window.aceGameScore = async (level, score, coins, completed) => { if (!me || !db) return false; const { error } = await db.from('ace_game_scores').insert({ level, score, coins, completed: !!completed }); return !error; };
   // Aggie Dash levels: supervisors play them all; callers and leads get the levels released so far (3 to start).
   const GAME_DEFAULT_LEVELS = 3, GAME_ALL_LEVELS = 9;
   async function gameReleased() {
@@ -1582,7 +1582,12 @@
     if (error) throw error;
     return Math.max(1, Math.min(GAME_ALL_LEVELS, +row?.data?.released || GAME_DEFAULT_LEVELS));
   }
-  window.aceGameMaxLevel = async () => supervisor ? { max: GAME_ALL_LEVELS, all: true } : { max: await gameReleased(), all: false };
+  async function gameMyTop() { const { data, error } = await db.rpc('ace_game_my_top'); return error ? 1 : +data || 1; }
+  window.aceGameMaxLevel = async () => {
+    if (supervisor) return { max: GAME_ALL_LEVELS, all: true };
+    const [max, top] = await Promise.all([gameReleased(), me && db ? gameMyTop() : 1]);
+    return { max, all: false, top };
+  };
   async function loadGameLevels() {
     const sel = $('gameLevelSel'); if (!sel) return;
     if (!sel.options.length) for (let n = 1; n <= GAME_ALL_LEVELS; n++) sel.append(new Option('Level ' + n, String(n)));

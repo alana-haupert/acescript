@@ -8,10 +8,11 @@
   const BEST_KEY = 'aceGameBest', LOOK_KEY = 'aceGameLook';
   const TRIES_KEY = 'aceGameTries', TRIES_PER_DAY = 3;
   const LEVEL_KEY = 'aceGameLevel';
+  const mine = k => k + ':' + ((window.aceMyUserId && window.aceMyUserId()) || 'guest');   // saved per person, not per computer
 
 
   let overlay, canvas, ctx, raf = 0, running = false, over = false, started = false, panelOpen = false;
-  let t = 0, speed = 0, dist = 0, bonus = 0, best = +(localStorage.getItem(BEST_KEY) || 0);
+  let t = 0, speed = 0, dist = 0, bonus = 0, best = 0;
   let player, obstacles, spawnIn, clouds, trees, buildings, last = 0, nextBuilding = 0;
   let coins = [], coinCount = 0, pops = [], runSaved = false, boardOpen = false;   // coins on screen, coins collected, "+10" pop-ups
   const COIN_VALUE = 10;
@@ -34,7 +35,7 @@
   /* ---------- Three tries a day (counted on this device; resets at midnight) ---------- */
   const today = () => new Date().toLocaleDateString('en-CA');
   function triesUsed() {
-    try { const v = JSON.parse(localStorage.getItem(TRIES_KEY) || '{}'); return v.date === today() ? Math.max(0, +v.n || 0) : 0; } catch (e) { return 0; }
+    try { const v = JSON.parse(localStorage.getItem(mine(TRIES_KEY)) || '{}'); return v.date === today() ? Math.max(0, +v.n || 0) : 0; } catch (e) { return 0; }
   }
   const UNLIMITED = ['3cfd57d9-9fcd-4b67-b03a-f5949250b498'];   // accounts with no daily limit (the ACE manager)
   const unlimited = () => { try { return UNLIMITED.includes(window.aceMyUserId && window.aceMyUserId()); } catch (e) { return false; } };
@@ -43,7 +44,7 @@
   function useTry() {
     if (unlimited()) return true;
     if (!triesLeft()) { overlay.querySelector('.gameMsg').textContent = OUT_MSG; return false; }
-    try { localStorage.setItem(TRIES_KEY, JSON.stringify({ date: today(), n: triesUsed() + 1 })); } catch (e) { /* storage blocked */ }
+    try { localStorage.setItem(mine(TRIES_KEY), JSON.stringify({ date: today(), n: triesUsed() + 1 })); } catch (e) { /* storage blocked */ }
     return true;
   }
   const runMsg = () => (triesLeft() ? triesText().replace(/^./, c => c.toUpperCase()) + '.' : 'This is your last try today!') + ' Jump: Space, ↑ or tap. Duck: ↓.';
@@ -419,10 +420,10 @@
   let released = 3, allOpen = false;
   const topLevel = () => Math.min(MAX_LEVEL, released);
   async function loadReleased() {
-    try { if (typeof window.aceGameMaxLevel === 'function') { const r = await window.aceGameMaxLevel(); released = Math.max(1, Math.min(MAX_LEVEL, +r.max || 3)); allOpen = !!r.all; } } catch (e) { /* keep the last value */ }
+    try { if (typeof window.aceGameMaxLevel === 'function') { const r = await window.aceGameMaxLevel(); released = Math.max(1, Math.min(MAX_LEVEL, +r.max || 3)); allOpen = !!r.all; if (r.top > 1) unlock(r.top); } } catch (e) { /* keep the last value */ }
   }
-  const unlocked = () => { if (allOpen) return topLevel(); try { return Math.min(topLevel(), Math.max(1, +(localStorage.getItem(LEVEL_KEY) || 1) || 1)); } catch (e) { return 1; } };
-  const unlock = n => { try { if (+(localStorage.getItem(LEVEL_KEY) || 1) < n) localStorage.setItem(LEVEL_KEY, String(n)); } catch (e) { /* storage blocked */ } };
+  const unlocked = () => { if (allOpen) return topLevel(); try { return Math.min(topLevel(), Math.max(1, +(localStorage.getItem(mine(LEVEL_KEY)) || 1) || 1)); } catch (e) { return 1; } };
+  const unlock = n => { try { if (+(localStorage.getItem(mine(LEVEL_KEY)) || 1) < n) localStorage.setItem(mine(LEVEL_KEY), String(n)); } catch (e) { /* storage blocked */ } };
   const playerName = () => { try { return (window.aceMyFirstName && window.aceMyFirstName()) || 'Aggie'; } catch (e) { return 'Aggie'; } };
   const introMsg = () => triesLeft() ? 'Level ' + level + '. ' + (unlimited() ? 'You have unlimited tries.' : 'You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + ').') + ' Jump: Space, ↑ or tap. Duck: ↓. ' + LEVELS[level].tip : OUT_MSG;
   function syncLevels() {
@@ -508,18 +509,18 @@
   }
   const hits = (px, py, pw, ph, o, oy) => px < o.x + o.kind.w - 6 && px + pw > o.x + 6 && py + 4 < oy + o.kind.h - 2 && py + ph - 2 > oy + 6;
   // Send a finished run to the leaderboard (once per run; only when signed in to the portal).
-  function saveRun() {
+  function saveRun(completed) {
     if (runSaved) return; runSaved = true;
     const sc = score();
     if (sc <= 0 || typeof window.aceGameScore !== 'function') return;
-    window.aceGameScore(level, sc, coinCount).then(ok => {
+    window.aceGameScore(level, sc, coinCount, !!completed).then(ok => {
       if (ok && overlay && !overlay.hidden) { const m = overlay.querySelector('.gameMsg'); m.textContent += ' Your score was saved to the leaderboard.'; }
     }).catch(() => { /* offline or signed out: the run just isn't saved */ });
   }
   const coinsText = () => coinCount + (coinCount === 1 ? ' coin' : ' coins');
   function lose(name) {
     over = true; saveRun();
-    if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage blocked */ } }
+    if (score() > best) { best = score(); try { localStorage.setItem(mine(BEST_KEY), String(best)); } catch (e) { /* storage blocked */ } }
     overlay.querySelector('.gameMsg').textContent = 'Call dropped by ' + name + '! You scored ' + score() + ' with ' + coinsText() + '. ' + (triesLeft() ? 'Press Space or tap to call again (' + triesText() + ').' : 'That was your last try for today. Come back tomorrow!');
   }
 
@@ -1110,9 +1111,9 @@
   function finishLevel() {
     const e = ending; e.done = true;
     if (e.lines) { e.li = e.lines.length - 1; e.ls = -1e6; } else e.ss = -1e6;   // leave the last line showing in full
-    unlock(e.level + 1); syncLevels(); saveRun();
-    if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (err) { /* storage blocked */ } }
-    const next = e.level < topLevel() ? 'Press Space or tap to go on to Level ' + (e.level + 1) + '.' : e.level < MAX_LEVEL ? 'That’s every level for now. A new level is coming soon! Press Space or tap to play Level ' + e.level + ' again.' : 'You finished Aggie Dash! That’s the end for now. Press Space or tap to play Level ' + e.level + ' again.';
+    unlock(e.level + 1); syncLevels(); saveRun(true);
+    if (score() > best) { best = score(); try { localStorage.setItem(mine(BEST_KEY), String(best)); } catch (err) { /* storage blocked */ } }
+    const next = e.level < topLevel() ? 'Press Space or tap to go on to Level ' + (e.level + 1) + '.' : e.level < MAX_LEVEL ? 'To be continued… Check back soon to find out what happens next! Press Space or tap to play Level ' + e.level + ' again.' : 'You finished Aggie Dash! That’s the end for now. Press Space or tap to play Level ' + e.level + ' again.';
     overlay.querySelector('.gameMsg').textContent = 'Level ' + e.level + ' complete! You scored ' + score() + ' with ' + coinsText() + '. ' + (triesLeft() ? next + ' (' + triesText() + ')' : 'Come back tomorrow to keep playing.');
   }
   function wrap(str, maxW) {
@@ -1169,7 +1170,7 @@
     roundBox(24, 178, 236, 62, 10); ctx.fillStyle = '#1d6b3e'; ctx.fill();
     const last = e.level === MAX_LEVEL, wait = !last && e.level >= topLevel();
     text(last ? 'THE END… FOR NOW!' : 'LEVEL ' + e.level + ' COMPLETE!', 142, 204, '900 18px system-ui, sans-serif', '#fff');
-    text(last ? 'You beat every level so far!' : wait ? 'New level coming soon!' : 'Press Space for Level ' + (e.level + 1), 142, 226, '700 13px system-ui, sans-serif', '#d7f5e3');
+    text(last ? 'You beat every level so far!' : wait ? 'To be continued…' : 'Press Space for Level ' + (e.level + 1), 142, 226, '700 13px system-ui, sans-serif', '#d7f5e3');
   }
 
   function step() {
@@ -1462,14 +1463,15 @@
   }
   function open() {
     if (!overlay) build();
+    best = +(localStorage.getItem(mine(BEST_KEY)) || 0) || 0;
     overlay.hidden = false; level = unlocked(); reset(); started = false; syncLevels();
     if (panelOpen) togglePanel(false);
     if (boardOpen) toggleBoard(false);
     overlay.querySelector('.gameMsg').textContent = introMsg();
     running = true; last = 0; acc = 0; raf = requestAnimationFrame(loop);
     // check how many levels are released; if that changed, show the right levels (unless a run is under way)
-    const before = released + '' + allOpen;
-    loadReleased().then(() => { if (released + '' + allOpen !== before && !overlay.hidden && !started) { level = unlocked(); reset(); syncLevels(); overlay.querySelector('.gameMsg').textContent = introMsg(); } });
+    const before = released + '' + allOpen + unlocked();
+    loadReleased().then(() => { if (released + '' + allOpen + unlocked() !== before && !overlay.hidden && !started) { level = unlocked(); reset(); syncLevels(); overlay.querySelector('.gameMsg').textContent = introMsg(); } });
     overlay.querySelector('.gameClose').focus();
   }
   function close() {
