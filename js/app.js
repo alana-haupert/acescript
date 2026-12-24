@@ -666,7 +666,7 @@ function route() {
   const signedIn = !!window.aceUser;
   let [key, sub] = location.hash.slice(1).split('/');
   if (!VIEWS[key] || (key === 'supervisor' && !supervisor)) key = 'home';
-  if ((key === 'report' || key === 'notes') && !['lead', 'supervisor'].includes(window.aceUser?.role)) key = 'home';
+  if (key === 'report' && !['lead', 'supervisor'].includes(window.aceUser?.role)) key = 'home';
   $('authView').hidden = signedIn;
   $('headRight').hidden = !signedIn;
   for (const [k, id] of Object.entries(VIEWS)) $(id).hidden = !signedIn || k !== key;

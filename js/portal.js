@@ -412,7 +412,7 @@
     const status = el('p', 'pubStatus'); status.setAttribute('role', 'status');
     const close = smallBtn(f ? 'Close' : 'Cancel', null, () => dlg.close());
     if (f) {
-      const kids = [el('h2', null, '⚑ Flagged shift'), el('p', null, 'You flagged ' + shiftText + ' on ' + new Date(f.created_at).toLocaleDateString() + ' as a shift you keep getting but would rather not work. Your supervisor sees this when making the schedule.')];
+      const kids = [el('h2', null, '⚑ Flagged Shift'), el('p', null, 'You flagged ' + shiftText + ' on ' + new Date(f.created_at).toLocaleDateString() + ' as a shift you keep getting but would rather not work. Your supervisor sees this when making the schedule.')];
       if (f.note) kids.push(el('p', 'avNote', '“' + f.note + '”'));
       const row = el('div', 'btnRow');
       row.append(smallBtn('Remove flag', 'danger', async () => {
@@ -783,7 +783,7 @@
       li.append(a); ul.append(li);
     });
     const side = el('div', 'calSide');
-    side.append(el('h3', null, 'Coming up'), upcoming.length ? ul : el('p', 'emptyNote', 'No upcoming campaigns yet.'));
+    side.append(el('h3', null, 'Coming Up'), upcoming.length ? ul : el('p', 'emptyNote', 'No upcoming campaigns yet.'));
     const body = el('div', 'calBody'); body.append(grid, side);
     box.replaceChildren(nav, body);
   }
@@ -804,7 +804,7 @@
       if (metaItems(c).length) card.append(metaRow(c));
       let any = metaItems(c).length > 0;
       if (c.overview) { any = true; card.append(el('h3', null, 'Overview'), richNode(c.overview, 'prose')); }
-      if (c.audience) { any = true; card.append(el('h3', null, 'Who we’re calling'), richNode(c.audience, 'prose')); }
+      if (c.audience) { any = true; card.append(el('h3', null, 'Who We’re Calling'), richNode(c.audience, 'prose')); }
       const links = c.links.filter(l => /^https:\/\//.test(l.url));
       if (links.length) {
         any = true;
@@ -819,7 +819,7 @@
       const funds = c.funds.filter(f => f.name || f.points);
       if (funds.length) {
         any = true;
-        card.append(el('h3', null, 'Funds and talking points'));
+        card.append(el('h3', null, 'Funds and Talking Points'));
         const grid = el('div', 'fundGrid');
         funds.forEach(f => {
           const box = el('div', 'fund');
@@ -874,7 +874,7 @@
     const info = [];
     if (pg.siteUrl) {
       const site = el('div', 'card pgSite');
-      const txt = el('div'); txt.append(el('h2', null, 'USU’s planned giving site'));
+      const txt = el('div'); txt.append(el('h2', null, 'USU’s Planned Giving Site'));
       if (pg.siteText) txt.append(linked('p', null, pg.siteText, pg));
       const a = el('a', 'control primary', 'Open ' + host + ' ↗'); a.href = pg.siteUrl; a.target = '_blank'; a.rel = 'noopener';
       site.append(txt, a);
@@ -1012,7 +1012,7 @@
   /* ---------- Home page ---------- */
   function renderHome() {
     const hour = new Date().getHours();
-    const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    const hello = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
     const first = window.aceMyFirstName ? window.aceMyFirstName() : (me?.name || '').split(' ')[0];
     $('homeTitle').textContent = hello + (first ? ', ' + first : '') + '!';
     $('homeDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -1056,7 +1056,7 @@
     const list = data('campaigns').campaigns;
     const t = ymd(new Date());
     let c = list.find(x => x.start && x.end && x.start <= t && t <= x.end);
-    let label = c ? null : 'Coming up';
+    let label = c ? null : 'Coming Up';
     if (!c) c = list.filter(x => x.start && x.start > t).sort((a, b) => a.start.localeCompare(b.start))[0];
     if (!c) { c = list[0]; label = null; }
     const out = [];
@@ -1415,7 +1415,7 @@
     });
     t.append(head, body);
     box.hidden = false;
-    box.replaceChildren(el('h3', null, '⏱ Hours vs. availability'),
+    box.replaceChildren(el('h3', null, '⏱ Hours vs. Availability'),
       el('p', 'hint', 'From the availability questionnaire and the check-in form. ✓ in their range, ↓ fewer hours than they asked for, ↑ more. Each shift below suggests who is free.'),
       (() => { const w = el('div', 'avWrap'); w.append(t); return w; })());
   }
@@ -1696,8 +1696,8 @@
       );
       card.append(g1,
         richField('Overview: what this campaign is and why it matters', c.overview, v => { c.overview = v; dirtyNow(); }, { rows: 4 }),
-        richField('Who we’re calling', c.audience, v => { c.audience = v; dirtyNow(); }, { rows: 2 }));
-      card.append(el('strong', 'sub', 'Funds and talking points'));
+        richField('Who We’re Calling', c.audience, v => { c.audience = v; dirtyNow(); }, { rows: 2 }));
+      card.append(el('strong', 'sub', 'Funds and Talking Points'));
       c.funds.forEach((f, j) => {
         const row = el('div', 'fundEdit');
         const nameCol = el('div');
@@ -2223,7 +2223,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     if (v) parts.push(v + ' availability change' + (v === 1 ? '' : 's') + ' to approve');
     if (openFlags) parts.push(openFlags + ' unwanted shift flag' + (openFlags === 1 ? '' : 's'));
     if (n) parts.push(n + ' unread shift report' + (n === 1 ? '' : 's'));
-    if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's') + ' from leads');
+    if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's') + '');
     $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nothing new: no time off requests, availability changes, shift reports or notes waiting. Leading a shift yourself? You can send a report too.';
     $('homeReportLink').textContent = t ? 'Review time off →' : v ? 'Review availability →' : openFlags && !n && !m ? 'See shift flags →' : n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
     $('homeReportLink').href = t || v || (openFlags && !n && !m) ? '#supervisor/timeoff' : n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
@@ -2530,7 +2530,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     document.body.append(a); a.click(); a.remove();
   };
 
-  /* ---------- Notes page (leads) ---------- */
+  /* ---------- Notes page (callers and leads) ---------- */
   $('noteSend').onclick = async () => {
     const body = $('noteText').value.trim();
     if (!body) { $('noteStatus').textContent = 'Write your note first.'; return; }
@@ -2545,7 +2545,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   async function loadMyNotes() {
     const { data: rows, error } = await db.from('ace_lead_notes').select('body,created_at,read_at').eq('from_id', me.id).order('created_at', { ascending: false }).limit(5);
     if (error || !rows?.length) { $('noteMine').replaceChildren(); return; }
-    const box = el('div', 'noteMine'); box.append(el('strong', 'sub', 'Your recent notes'));
+    const box = el('div', 'noteMine'); box.append(el('strong', 'sub', 'Your Recent Notes'));
     rows.forEach(r => {
       const line = el('div', 'noteMineRow');
       line.append(el('p', 'prose', r.body), el('span', 'hint', new Date(r.created_at).toLocaleString() + ' · ' + (r.read_at ? 'Read' : 'Not read yet')));
@@ -2580,6 +2580,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
       const by = el('p', 'repBy');
       by.append(el('span', null, 'From '), el('strong', null, who?.name || r.from_name || 'Unknown'));
       if (who?.email) by.append(document.createTextNode(' (' + who.email + ')'));
+      if (who?.role) by.append(document.createTextNode(' · ' + (ROLE_NAMES[who.role] || who.role)));
       if (!r.read_at) by.append(document.createTextNode(' '), el('span', 'statusPill now', 'New'));
       const btns = el('span', 'btnRow');
       btns.append(smallBtn(r.read_at ? 'Mark unread' : 'Mark as read', r.read_at ? '' : 'primary', async () => {
@@ -2886,7 +2887,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
       li.append(btns);
       ul.append(li);
     });
-    $('avPending').replaceChildren(el('h3', null, 'Availability changes waiting for approval (' + rows.length + ')'), ul);
+    $('avPending').replaceChildren(el('h3', null, 'Availability Changes Waiting for Approval (' + rows.length + ')'), ul);
   }
 
   // Supervisors: who is available for each shift, plus everyone's comments.
@@ -2922,12 +2923,12 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
         const hist = r.user_id && logBy.get(r.user_id);
         if (hist && hist.length) {
           const det = el('details', 'avLogWrap');
-          det.append(el('summary', null, 'Availability record (' + hist.length + ' sent)'), avHistory(hist));
+          det.append(el('summary', null, 'Availability Record (' + hist.length + ' sent)'), avHistory(hist));
           li.append(det);
         }
         ul.append(li);
       });
-      out.push(el('h3', null, 'Responses and comments'), ul);
+      out.push(el('h3', null, 'Responses and Comments'), ul);
     } else out.push(el('p', 'emptyNote', 'No one has filled in their availability yet.'));
     if (missing.length) out.push(el('p', 'hint', 'Haven’t answered in the portal yet: ' + missing.join(', ')));
     $('avPeople').replaceChildren(...out);
@@ -3008,7 +3009,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   window.onRoute = key => {
     if (key === 'home') { renderHome(); repCountUnread(); noteCountUnread(); toCountPending(); toCheckDecisions(); }
     if (key === 'report') renderReportPage();
-    if (key === 'notes' && isLead()) loadMyNotes();
+    if (key === 'notes') loadMyNotes();
     if (key === 'timeoff') renderTimeOffPage();
     if (key === 'training') renderLinks();
     if (key === 'schedule' && canSeeMarks()) { Object.keys(schedAtt).forEach(k => delete schedAtt[k]); renderSchedule(); }
