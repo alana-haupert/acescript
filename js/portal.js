@@ -912,13 +912,72 @@
     area.setAttribute('role', 'textbox'); area.setAttribute('aria-multiline', 'true'); area.setAttribute('aria-labelledby', lab.id);
     if (opts.rows) area.style.minHeight = (opts.rows * 1.55 + 1.4) + 'em';
     area.append(...richNode(value, '', opts.asList).childNodes);
+    // Remember the last selection inside this box, however it was made (mouse, keyboard, touch),
+    // so toolbar buttons act on it even after the click moves focus.
     let saved = null;
-    const keep = () => { const s = getSelection(); if (s.rangeCount && area.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
-    const back = () => { area.focus(); if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
+    const inArea = n => !!n && area.contains(n);
+    const keep = () => {
+      if (!area.isConnected && saved) { document.removeEventListener('selectionchange', keep); return; }
+      const s = getSelection();
+      if (s.rangeCount && inArea(s.anchorNode) && inArea(s.focusNode)) saved = s.getRangeAt(0).cloneRange();
+    };
+    document.addEventListener('selectionchange', keep);
+    const back = () => {
+      const s = getSelection();
+      if (document.activeElement === area && s.rangeCount && inArea(s.anchorNode)) return;
+      area.focus();
+      const r = saved && inArea(saved.startContainer) && inArea(saved.endContainer) ? saved : (() => { const x = document.createRange(); x.selectNodeContents(area); x.collapse(false); return x; })();
+      s.removeAllRanges(); s.addRange(r);
+    };
     const changed = () => onInput(richSerialize(area));
-    const run = (cmd, arg) => { back(); document.execCommand('styleWithCSS', false, false); document.execCommand(cmd, false, arg); keep(); changed(); };
-    area.addEventListener('keyup', keep); area.addEventListener('mouseup', keep); area.addEventListener('blur', keep);
-    area.addEventListener('input', changed);
+    const listAt = () => { let n = getSelection().anchorNode; while (n && n !== area) { if (n.nodeName === 'UL' || n.nodeName === 'OL') return n.nodeName; n = n.parentNode; } return ''; };
+    // Backup for browsers where the built-in list command does nothing: put the selected lines in a list ourselves.
+    const manualList = tag => {
+      const s = getSelection(); if (!s.rangeCount) return;
+      const r = s.getRangeAt(0);
+      const tmp = el('div'); tmp.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:pre-wrap';
+      tmp.append(r.extractContents()); document.body.append(tmp);
+      const rows = tmp.innerText.split('\n').map(x => x.trim()).filter(Boolean); tmp.remove();
+      const list = document.createElement(tag.toLowerCase());
+      (rows.length ? rows : ['']).forEach(t => { const li = document.createElement('li'); if (t) li.textContent = t; else li.append(document.createElement('br')); list.append(li); });
+      r.insertNode(list);
+      const end = document.createRange(); end.selectNodeContents(list.lastChild); end.collapse(false); s.removeAllRanges(); s.addRange(end);
+    };
+    const run = (cmd, arg) => {
+      back();
+      document.execCommand('styleWithCSS', false, false);
+      const want = cmd === 'insertUnorderedList' ? 'UL' : cmd === 'insertOrderedList' ? 'OL' : '';
+      const before = want ? listAt() : '';
+      // Edge and Chrome jump the cursor to the start of the line when making a list; put it back.
+      // Count characters from the start of the box, since the browser may replace the text nodes.
+      const s0 = getSelection();
+      let caret = -1;
+      if (want && s0.isCollapsed && s0.rangeCount) { const r = document.createRange(); r.setStart(area, 0); r.setEnd(s0.anchorNode, s0.anchorOffset); caret = r.toString().length; }
+      document.execCommand(cmd, false, arg);
+      if (want && before !== want && listAt() !== want) manualList(want);
+      else if (caret >= 0) {
+        const walk = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+        let left = caret, t = null, last = null;
+        while ((t = walk.nextNode())) { last = t; if (left <= t.length) break; left -= t.length; }
+        const r = document.createRange();
+        if (t) r.setStart(t, left); else if (last) r.setStart(last, last.length); else r.setStart(area, 0);
+        r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+      }
+      keep(); changed();
+    };
+    area.addEventListener('input', e => {
+      // Typing "- " or "* " at the start of a line starts a bulleted list.
+      if (e.inputType === 'insertText' && e.data === ' ' && !listAt()) {
+        const s = getSelection(); const n = s.anchorNode;
+        if (n && n.nodeType === 3 && /^\s*[-*•][ \u00a0]$/.test(n.data.slice(0, s.anchorOffset)) && (!n.previousSibling || n.previousSibling.nodeName === 'BR')) {
+          const r = document.createRange(); r.setStart(n, 0); r.setEnd(n, s.anchorOffset); s.removeAllRanges(); s.addRange(r);
+          document.execCommand('delete');
+          run('insertUnorderedList');
+          return;
+        }
+      }
+      changed();
+    });
     area.addEventListener('paste', e => {
       e.preventDefault();
       const html = e.clipboardData.getData('text/html');
