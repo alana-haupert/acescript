@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226h">
+<link rel="stylesheet" href="css/style.css?v=20261226i">
 </head>
 <body>
 <header>
@@ -48,6 +48,10 @@
       <p class="homeDate" id="homeDate"></p>
       <h1 id="homeTitle">Welcome</h1>
       <p class="homeShift" id="homeShift" hidden></p>
+      <div class="reportNote leadOnly" id="homeReport" hidden>
+        <p id="homeReportText">Leading a shift? Record who came and leave notes for the supervisors.</p>
+        <a class="control primary" id="homeReportLink" href="#report">Send a shift report →</a>
+      </div>
     </div>
     <a class="control primary big" href="#call">Start calling →</a>
   </div>
@@ -59,10 +63,6 @@
     <div class="cardHead"><h2 id="annTitle">Announcements</h2><a class="linkBtn supOnly" href="#supervisor/announcement" hidden>✎ Post an announcement</a></div>
     <div id="homeAnnounceList"></div>
   </section>
-  <div class="card reportNote leadOnly" id="homeReport" hidden>
-    <p id="homeReportText">Leading a shift? Record who came and leave notes for the supervisors.</p>
-    <a class="control primary" id="homeReportLink" href="#report">Send a shift report →</a>
-  </div>
   <div class="homeGrid">
     <div class="card">
       <div class="cardHead"><h2>Today's shifts</h2><a class="linkBtn" href="#schedule">Full schedule →</a></div>
@@ -652,11 +652,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226h"></script>
-<script src="js/script-default.js?v=20261226h"></script>
-<script src="js/app.js?v=20261226h"></script>
-<script src="js/planned-giving-default.js?v=20261226h"></script>
-<script src="js/portal.js?v=20261226h"></script>
-<script src="js/game.js?v=20261226h"></script>
+<script src="js/config.js?v=20261226i"></script>
+<script src="js/script-default.js?v=20261226i"></script>
+<script src="js/app.js?v=20261226i"></script>
+<script src="js/planned-giving-default.js?v=20261226i"></script>
+<script src="js/portal.js?v=20261226i"></script>
+<script src="js/game.js?v=20261226i"></script>
 </body>
 </html>
