@@ -513,3 +513,18 @@ header{flex-wrap:wrap;row-gap:10px}
 .gameBox canvas{display:block;width:100%;height:auto;border-radius:10px;image-rendering:pixelated;touch-action:manipulation;cursor:pointer}
 .gameMsg{margin:10px 0 0;font-size:14px;color:var(--muted);text-align:center}
 @media print{.gameOverlay{display:none!important}}
+.gameBox{max-height:calc(100vh - 32px);overflow:auto}
+.gameBtns{display:flex;gap:8px;flex-wrap:wrap}
+.gamePanel{display:grid;grid-template-columns:auto 1fr;gap:16px;margin-top:12px;padding:12px;border:1px solid #dce4e9;border-radius:12px;background:#f7fafc}
+.gamePanel[hidden]{display:none}
+.gamePreviewWrap{display:flex;flex-direction:column;gap:8px;align-items:center}
+.gameBox canvas.gamePreview{width:144px;height:222px;image-rendering:pixelated;background:linear-gradient(#cfeaf8,#eef7fc);border-radius:10px;border:1px solid #dce4e9}
+.gameRows{display:grid;gap:8px;align-content:start}
+.gameRow{display:grid;grid-template-columns:84px 1fr;gap:8px;align-items:center}
+.gameRowLabel{font-size:13px;font-weight:800;color:var(--navy)}
+.gameChoices{display:flex;flex-wrap:wrap;gap:5px}
+.gameChip{border:1px solid #cad7df;background:white;color:var(--navy);border-radius:999px;padding:5px 10px;font:650 12.5px/1.2 inherit;cursor:pointer}
+.gameChip[aria-pressed=true]{background:var(--navy);color:white;border-color:var(--navy)}
+.gameSwatch{width:28px;height:28px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #b8c4cc;cursor:pointer;padding:0}
+.gameSwatch[aria-pressed=true]{box-shadow:0 0 0 3px var(--navy)}
+@media(max-width:640px){.gamePanel{grid-template-columns:1fr}.gamePreviewWrap{flex-direction:row;flex-wrap:wrap;justify-content:center}.gameBox canvas.gamePreview{width:96px;height:148px}.gameHead{flex-wrap:wrap;gap:8px}.gameHead strong{font-size:16px}.gameBtns .control{padding:6px 10px;font-size:14px}.gameRow{grid-template-columns:1fr}}
