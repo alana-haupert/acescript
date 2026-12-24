@@ -2432,7 +2432,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   }
   const avShort = k => { const [d, l] = k.split('|'); return d.slice(0, 3) + ' ' + l.toLowerCase(); };
   // Each saved version, newest first, with what changed from the one before.
-  function avHistory(rows) {
+  function avHistory(rows, onEdit) {
     if (!rows || !rows.length) return el('p', 'emptyNote', 'Nothing sent yet.');
     const ul = el('ul', 'avLog');
     rows.forEach((r, i) => {
@@ -2454,6 +2454,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
         li.append(ch);
       } else { const ch = el('p', 'avLogChange'); ch.append(el('span', 'hint', 'First time sent.')); li.append(ch); }
       if (r.notes) li.append(el('p', 'avNote', '“' + r.notes + '”'));
+      if (onEdit && i > 0) { const row = el('div', 'btnRow'); row.append(smallBtn('Edit this version', null, () => onEdit(r), 'Edit your availability from ' + new Date(r.created_at).toLocaleDateString())); li.append(row); }
       ul.append(li);
     });
     return ul;
@@ -2474,9 +2475,15 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
       td.append(lab);
     }));
     $('avNotes').value = avMine.notes || '';
-    $('avDelete').hidden = !row;
     const { data: log } = await db.from('ace_availability_log').select('slots,notes,created_at,deleted').eq('user_id', me.id).order('created_at', { ascending: false }).limit(50);
-    $('avMyLog').replaceChildren(avHistory(log || []));
+    $('avMyLog').replaceChildren(avHistory(log || [], r => {
+      // copy an older version into the form; saving it makes it the current one (the record itself never changes)
+      const want = new Set(r.slots || []);
+      $('avGrid').querySelectorAll('input[type=checkbox]').forEach(bx => { bx.checked = want.has(bx.value); });
+      $('avNotes').value = r.notes || '';
+      $('avStatus').textContent = 'Your availability from ' + new Date(r.created_at).toLocaleDateString() + ' is filled in above. Make any changes, then press Save availability.';
+      $('avCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
     $('avUpdated').textContent = row?.updated_at ? 'Last saved ' + new Date(row.updated_at).toLocaleString() + '. Change it any time your availability changes.' : 'Let us know when you can work. Update it any time your schedule changes (a new semester, a new job, classes).';
   }
   $('avSave').onclick = async () => {
@@ -2487,17 +2494,6 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     const { error } = await db.from('ace_availability').upsert({ user_id: me.id, slots, notes }, { onConflict: 'user_id' });
     if (error) { $('avStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not save: ' + error.message; return; }
     $('avStatus').textContent = 'Saved. Your supervisor can see it now.';
-    if (supervisor) { loadAvailability(); loadEdAvail(); }
-    loadMyAvailability();
-  };
-
-  $('avDelete').onclick = async () => {
-    if (!db || !me) return;
-    if (!confirm('Delete your availability? Your supervisor will no longer see it when making the schedule. You can fill it in again any time.')) return;
-    $('avStatus').textContent = 'Deleting…';
-    const { error } = await db.from('ace_availability').delete().eq('user_id', me.id);
-    if (error) { $('avStatus').textContent = 'Could not delete: ' + error.message; return; }
-    $('avStatus').textContent = 'Deleted. Fill it in again whenever you’re ready.';
     if (supervisor) { loadAvailability(); loadEdAvail(); }
     loadMyAvailability();
   };
