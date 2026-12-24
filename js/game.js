@@ -13,6 +13,8 @@
   let overlay, canvas, ctx, raf = 0, running = false, over = false, started = false, panelOpen = false;
   let t = 0, speed = 0, dist = 0, bonus = 0, best = +(localStorage.getItem(BEST_KEY) || 0);
   let player, obstacles, spawnIn, clouds, trees, buildings, last = 0, nextBuilding = 0;
+  let coins = [], coinCount = 0, pops = [], runSaved = false, boardOpen = false;   // coins on screen, coins collected, "+10" pop-ups
+  const COIN_VALUE = 10;
   let ending = null, level = 1, approaching = false;   // the end-of-level scene, once the level's goal is reached
   let shake = null, shakeDone = false, leaves = [];      // Level 4's mid-level tree shake
   let gag = null, gagDone = false;                       // Level 5 on: Alejandro and Tyler shaking a tree in the background
@@ -425,6 +427,7 @@
   function reset() {
     speed = LEVELS[level].start; dist = 0; bonus = 0; t = 0; over = false; ending = null; approaching = false;
     shake = null; shakeDone = false; leaves = []; gag = null; gagDone = false;
+    coins = []; coinCount = 0; pops = []; runSaved = false;
     flash = ''; flashFor = 0;
     player = { x: 300, y: GROUND - 52, vy: 0, duck: false, onGround: true };
     obstacles = []; spawnIn = 110;
@@ -436,7 +439,7 @@
     while (bx < W + 300) { const type = CYCLE[nextBuilding++ % CYCLE.length]; buildings.push({ type, x: bx }); bx += BLDG[type].w + 70 + Math.random() * 60; }
   }
   function jump() {
-    if (panelOpen) return;
+    if (panelOpen || boardOpen) return;
     if (ending) {
       const e = ending;
       if (!e.done && e.who === 'l4') {
@@ -464,14 +467,28 @@
     } else {
       const k = OBST[Math.floor(Math.random() * OBST.length)];
       obstacles.push({ kind: k, x: W + 10, y: GROUND - k.h });
+      // an arc of coins over the obstacle, for a well-timed jump
+      if (Math.random() < 0.45) [-1, 0, 1].forEach(i => coins.push({ x: W + 10 + k.w / 2 - 8 + i * 26, y: GROUND - (i ? 146 : 154) }));
     }
     spawnIn = L.gap + Math.random() * L.gapRand;
+    // sometimes a row of coins along the sidewalk, halfway to the next obstacle
+    if (Math.random() < 0.4) { const sx = W + 70 + speed * spawnIn * 0.3; for (let i = 0; i < 4; i++) coins.push({ x: sx + i * 26, y: GROUND - 30 }); }
   }
   const hits = (px, py, pw, ph, o, oy) => px < o.x + o.kind.w - 6 && px + pw > o.x + 6 && py + 4 < oy + o.kind.h - 2 && py + ph - 2 > oy + 6;
+  // Send a finished run to the leaderboard (once per run; only when signed in to the portal).
+  function saveRun() {
+    if (runSaved) return; runSaved = true;
+    const sc = score();
+    if (sc <= 0 || typeof window.aceGameScore !== 'function') return;
+    window.aceGameScore(level, sc, coinCount).then(ok => {
+      if (ok && overlay && !overlay.hidden) { const m = overlay.querySelector('.gameMsg'); m.textContent += ' Your score was saved to the leaderboard.'; }
+    }).catch(() => { /* offline or signed out: the run just isn't saved */ });
+  }
+  const coinsText = () => coinCount + (coinCount === 1 ? ' coin' : ' coins');
   function lose(name) {
-    over = true;
+    over = true; saveRun();
     if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage blocked */ } }
-    overlay.querySelector('.gameMsg').textContent = 'Call dropped by ' + name + '! ' + (triesLeft() ? 'Press Space or tap to call again (' + triesText() + ').' : 'That was your last try for today. Come back tomorrow!');
+    overlay.querySelector('.gameMsg').textContent = 'Call dropped by ' + name + '! You scored ' + score() + ' with ' + coinsText() + '. ' + (triesLeft() ? 'Press Space or tap to call again (' + triesText() + ').' : 'That was your last try for today. Come back tomorrow!');
   }
 
   /* ---------- Jonathan Young (Level 2), drawn on a 2px grid from his photo: swept-up brown hair with
@@ -706,10 +723,10 @@
   function finishLevel() {
     const e = ending; e.done = true;
     if (e.lines) { e.li = e.lines.length - 1; e.ls = -1e6; } else e.ss = -1e6;   // leave the last line showing in full
-    unlock(e.level + 1); syncLevels();
+    unlock(e.level + 1); syncLevels(); saveRun();
     if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (err) { /* storage blocked */ } }
     const next = e.level < MAX_LEVEL ? 'Press Space or tap to go on to Level ' + (e.level + 1) + '.' : 'You finished Aggie Dash! That’s the end for now. Press Space or tap to play Level ' + e.level + ' again.';
-    overlay.querySelector('.gameMsg').textContent = 'Level ' + e.level + ' complete! ' + (triesLeft() ? next + ' (' + triesText() + ')' : 'Come back tomorrow to keep playing.');
+    overlay.querySelector('.gameMsg').textContent = 'Level ' + e.level + ' complete! You scored ' + score() + ' with ' + coinsText() + '. ' + (triesLeft() ? next + ' (' + triesText() + ')' : 'Come back tomorrow to keep playing.');
   }
   function wrap(str, maxW) {
     const lines = []; let line = '';
@@ -780,6 +797,9 @@
     obstacles = obstacles.filter(o => o.x > -80);
     if (approaching && !obstacles.length) startEnding();
     }
+    coins.forEach(c => { c.x -= speed; });
+    coins = coins.filter(c => c.x > -20 && !c.taken);
+    pops.forEach(p => { p.t++; p.x -= speed; }); pops = pops.filter(p => p.t < 32);
     leaves.forEach(l => { l.x += l.vx - speed; l.y += l.vy; l.vy += 0.05; });
     leaves = leaves.filter(l => l.y < GROUND + 6 && l.x > -10);
     clouds.forEach(c => { c.x -= speed * 0.06; if (c.x < -90) c.x += W + 180; });
@@ -794,6 +814,9 @@
     if (ending) return;
     // collisions, with boxes trimmed a little so it feels fair
     const ducking = player.duck && player.onGround, pw = ducking ? 40 : 24, px = player.x + (ducking ? 2 : 4);
+    for (const c of coins) if (!c.taken && px < c.x + 16 && px + pw > c.x && player.y < c.y + 16 && player.y + h > c.y) {
+      c.taken = true; coinCount++; bonus += COIN_VALUE; pops.push({ x: c.x, y: c.y, t: 0 });
+    }
     for (const o of obstacles) if (hits(px, player.y, pw, h, o, o.y)) { lose(o.kind.name); return; }
     if (LEVELS[level].group) {   // Alejandro and Tyler jump with you, so they have to clear it too
       const ty = player.y + h - TECH_H + 4;
@@ -814,6 +837,15 @@
     const sp = cached('c:' + lookKey() + ducking + frame + airborne, () => outlined(paint(96, 92, () => drawCaller(CM, CM, ducking, frame, airborne)), [['rgba(15,36,57,.7)', 1]]));
     ctx.drawImage(sp.c, Math.round(x - CM - sp.pad), Math.round(y - CM - sp.pad));
   }
+  // A spinning gold Aggie coin (4 frames of the spin).
+  const coinSp = fr => cached('coin' + fr, () => {
+    const w = [16, 12, 6, 12][fr];
+    return outlined(paint(16, 16, () => {
+      ellipse(8, 8, w / 2, 8, '#d99a1e'); ellipse(8, 8, Math.max(1, w / 2 - 2), 6, '#f7c843');
+      if (fr === 0) text('A', 8, 12, '900 10px system-ui, sans-serif', '#9a6512');
+      R(8 - w / 4, 3, Math.max(1, w / 6), 3, '#fff3b8');
+    }), [['rgba(15,36,57,.55)', 1]]);
+  });
   const BG_PAD = 30;
   const sky = () => cached('sky', () => paint(W, LAWN_TOP, () => { const g = ctx.createLinearGradient(0, 0, 0, LAWN_TOP); g.addColorStop(0, '#5fb4ea'); g.addColorStop(1, '#cfeaf8'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, LAWN_TOP); }));
   const mountains = () => cached('mtn', () => paint(600, LAWN_TOP, () => {
@@ -851,6 +883,8 @@
     const stripe = -(dist) % 80; for (let k = -1; k < 13; k++) R(stripe + k * 80, GROUND + 8, 40, H - GROUND - 8, '#76ab5c');
     const f = Math.floor(t / 6) % 2;
     obstacles.forEach(o => drawObstacle(o, o.y, f));
+    coins.forEach(c => { const sp = coinSp(Math.floor((t + c.x / 7) / 5) % 4); ctx.drawImage(sp.c, Math.round(c.x + 8 - sp.c.width / 2), Math.round(c.y - sp.pad)); });
+    pops.forEach(p => { ctx.globalAlpha = 1 - p.t / 32; text('+' + COIN_VALUE, p.x + 8, p.y - p.t * 0.8, '900 13px system-ui, sans-serif', '#b7791f'); ctx.globalAlpha = 1; });
     const shaking = shake && shake.phase === 'shake';
     if (shake && shake.x !== undefined) ctx.drawImage(shakeTree(), Math.round(shake.x - 10 + (shaking ? (t % 2 ? 3 : -3) : 0)), GROUND - 124);
     if (LEVELS[level].group && !ending) {   // Alejandro and Tyler running (and jumping) with you
@@ -868,6 +902,7 @@
       text(LEVELS[level].goalLabel, 238, 24, '800 12px system-ui, sans-serif', NAVY, 'left');
     }
     leaves.forEach(l => R(l.x, l.y, 4, 3, l.c));
+    { const sp = coinSp(0); ctx.drawImage(sp.c, W - 330, 11); text('× ' + coinCount, W - 308, 24, '800 15px system-ui, sans-serif', NAVY, 'left'); }
     text('Best ' + String(best).padStart(5, '0') + '    Score ' + String(score()).padStart(5, '0'), W - 14, 24, '800 15px system-ui, sans-serif', NAVY, 'right');
     if (flashFor > 0) { ctx.font = '900 17px system-ui, sans-serif'; const fw = ctx.measureText(flash).width + 40; R(W / 2 - fw / 2, 40, fw, 36, '#1d6b3e'); text(flash, W / 2, 64, '900 17px system-ui, sans-serif', '#fff'); }
     if (!started) {
@@ -946,29 +981,69 @@
     else overlay.querySelector('.gameCustom').focus();
   }
 
+  /* ---------- Leaderboard ---------- */
+  let boardLevel = 1;
+  function toggleBoard(show) {
+    boardOpen = show;
+    overlay.querySelector('.gameBoard').hidden = !show;
+    overlay.querySelector('.gameBoardBtn').setAttribute('aria-expanded', String(show));
+    if (show) { reset(); started = false; boardLevel = level; loadBoard(); overlay.querySelector('.gameBoardDone').focus(); }
+    else overlay.querySelector('.gameBoardBtn').focus();
+  }
+  async function loadBoard() {
+    const tabs = overlay.querySelector('.gameBoardTabs'), list = overlay.querySelector('.gameBoardList');
+    tabs.replaceChildren(...Array.from({ length: MAX_LEVEL }, (_, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'control gameLvl'; b.textContent = 'Level ' + (i + 1);
+      b.setAttribute('aria-pressed', String(i + 1 === boardLevel)); b.onclick = () => { boardLevel = i + 1; loadBoard(); };
+      return b;
+    }));
+    const note = msg => { const li = document.createElement('li'); li.className = 'gameBoardEmpty'; li.textContent = msg; list.replaceChildren(li); };
+    if (typeof window.aceGameBoard !== 'function') { note('Sign in to the portal to see the leaderboard.'); return; }
+    note('Loading…');
+    const want = boardLevel;
+    try {
+      const rows = await window.aceGameBoard(want);
+      if (want !== boardLevel) return;
+      if (!rows.length) { note('No scores yet for Level ' + want + '. Be the first!'); return; }
+      list.replaceChildren(...rows.map(r => {
+        const li = document.createElement('li'); if (r.is_me) li.className = 'me';
+        const cell = (cls, txt) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; return sp; };
+        li.append(cell('place', r.place <= 3 ? ['🥇', '🥈', '🥉'][r.place - 1] : '#' + r.place), cell('who', r.player + (r.is_me ? ' (you)' : '')),
+          cell('pts', Number(r.score).toLocaleString()), cell('coins', '🪙 ' + r.coins));
+        return li;
+      }));
+    } catch (err) { if (want === boardLevel) note('The leaderboard couldn’t load. Please try again in a moment.'); }
+  }
+
   /* ---------- Open / close ---------- */
   function build() {
     overlay = document.createElement('div');
     overlay.className = 'gameOverlay';
     overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'Aggie Dash, a secret game');
-    overlay.innerHTML = '<div class="gameBox"><div class="gameHead"><strong>🎧 Aggie Dash</strong><span class="gameBtns">' +
+    overlay.innerHTML = '<div class="gameBox"><div class="gameHead"><strong>Aggie Dash</strong><span class="gameBtns">' +
       '<span class="gameLevels" role="group" aria-label="Level"></span>' +
+      '<button type="button" class="control gameBoardBtn" aria-expanded="false">🏆 Leaderboard</button>' +
       '<button type="button" class="control gameCustom" aria-expanded="false">👕 Customize</button>' +
       '<button type="button" class="control gameClose">Close (Esc)</button></span></div>' +
       '<canvas class="gameCanvas" width="' + W + '" height="' + H + '"></canvas>' +
       '<div class="gamePanel" hidden></div>' +
+      '<div class="gameBoard" hidden><div class="gameBoardHead"><strong>🏆 Leaderboard</strong><span class="gameBoardTabs" role="group" aria-label="Leaderboard level"></span></div>' +
+      '<ol class="gameBoardList"></ol><p class="gameBoardNote">Each person’s best run on that level. Scores save automatically when a run ends.</p>' +
+      '<button type="button" class="control primary gameBoardDone">Done</button></div>' +
       '<p class="gameMsg"></p></div>';
     document.body.append(overlay);
     canvas = overlay.querySelector('.gameCanvas'); ctx = canvas.getContext('2d');
     overlay.querySelector('.gameClose').onclick = close;
-    overlay.querySelector('.gameCustom').onclick = () => togglePanel(!panelOpen);
+    overlay.querySelector('.gameCustom').onclick = () => { if (boardOpen) toggleBoard(false); togglePanel(!panelOpen); };
+    overlay.querySelector('.gameBoardBtn').onclick = () => { if (panelOpen) togglePanel(false); toggleBoard(!boardOpen); };
+    overlay.querySelector('.gameBoardDone').onclick = () => toggleBoard(false);
     canvas.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
     overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
   }
   function onKey(e) {
     if (!overlay || overlay.hidden) return;
-    if (e.key === 'Escape') { if (panelOpen) togglePanel(false); else close(); return; }
-    if (panelOpen || (e.target.closest && e.target.closest('.gamePanel'))) return;   // let the panel's buttons work normally
+    if (e.key === 'Escape') { if (panelOpen) togglePanel(false); else if (boardOpen) toggleBoard(false); else close(); return; }
+    if (panelOpen || boardOpen || (e.target.closest && e.target.closest('.gamePanel, .gameBoard'))) return;   // let the panel's buttons work normally
     if ([' ', 'ArrowUp', 'w', 'W'].includes(e.key)) { e.preventDefault(); if (e.type === 'keydown' && !e.repeat) jump(); }
     if (['ArrowDown', 's', 'S'].includes(e.key)) { e.preventDefault(); player.duck = e.type === 'keydown'; if (!started && e.type === 'keydown' && useTry()) started = true; }
   }
@@ -976,6 +1051,7 @@
     if (!overlay) build();
     overlay.hidden = false; level = unlocked(); reset(); started = false; syncLevels();
     if (panelOpen) togglePanel(false);
+    if (boardOpen) toggleBoard(false);
     overlay.querySelector('.gameMsg').textContent = introMsg();
     running = true; last = 0; acc = 0; raf = requestAnimationFrame(loop);
     overlay.querySelector('.gameClose').focus();
@@ -987,7 +1063,7 @@
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKey);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && running && started && !over && !ending) { over = true; overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'Paused. Press Space or tap to start a new run (' + triesText() + ').' : 'Paused. ' + OUT_MSG; }
+    if (document.hidden && running && started && !over && !ending) { over = true; saveRun(); overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'Paused. Press Space or tap to start a new run (' + triesText() + ').' : 'Paused. ' + OUT_MSG; }
   });
 
   /* ---------- Secret ways in ---------- */
