@@ -399,8 +399,9 @@
     $('findSummary').hidden = !sel;
 
     const today = viewWeek === thisWeek ? todayName() : '';
-    const att = supervisor ? schedAtt[viewWeek] : null;
-    if (supervisor && !att) loadSchedAtt(viewWeek);
+    const seesMarks = canSeeMarks();
+    const att = seesMarks ? schedAtt[viewWeek] : null;
+    if (seesMarks && !att) loadSchedAtt(viewWeek);
     const ready = att && att.status;
     $('attLegend').hidden = !ready || viewWeek > thisWeek && !att.anyOff;
     const markFor = (d, s) => {
@@ -454,17 +455,16 @@
   }
   $('findName').onchange = renderSchedule;
 
-  // Shift report results and approved time off for one week, for supervisors' schedule marks.
+  // Shift report results and approved time off for one week, for the schedule marks leads and supervisors see.
+  const canSeeMarks = () => !!db && (supervisor || me?.role === 'lead');
   const schedAtt = {};   // Monday -> 'loading' | { status, reported, offFor, anyOff } | { error }
   async function loadSchedAtt(week) {
-    if (!supervisor || !db || schedAtt[week]) return;
+    if (!canSeeMarks() || schedAtt[week]) return;
     schedAtt[week] = 'loading';
     const to = ymd(addDays(parseYmd(week), 6));
-    const [rep, off, staff] = await Promise.all([
-      db.from('ace_shift_reports').select('shift_date,shift_key,attendance').gte('shift_date', week).lte('shift_date', to),
-      db.from('ace_time_off').select('user_id,start_date,end_date,shift').eq('status', 'approved').lte('start_date', to).gte('end_date', week),
-      db.from('ace_staff').select('user_id,name')]);
-    if (rep.error) { schedAtt[week] = { error: true }; return; }
+    const { data: marks, error } = await db.rpc('ace_schedule_marks', { p_from: week, p_to: to });
+    if (error || !marks) { schedAtt[week] = { error: true }; return; }
+    const rep = { data: marks.reports || [] };
     const rank = { present: 3, late: 2, calledoff: 1.5, absent: 1 };
     const status = new Map(), reported = new Set();
     for (const r of rep.data || []) {
@@ -477,12 +477,11 @@
       }
     }
     // Same name matching as the Attendance page: a full name, or a first name only one person has.
-    const names = new Map((staff.data || []).map(p => [p.user_id, (p.name || '').trim()]));
     const firstCount = new Map();
-    names.forEach(n => { const f = n.split(' ')[0].toLowerCase(); if (f) firstCount.set(f, (firstCount.get(f) || 0) + 1); });
-    const offs = off.error ? [] : off.data || [];
+    (marks.names || []).forEach(n => { const f = n.split(' ')[0].toLowerCase(); if (f) firstCount.set(f, (firstCount.get(f) || 0) + 1); });
+    const offs = marks.off || [];
     const offFor = (person, date, shiftLabel) => offs.some(t => {
-      const n = (names.get(t.user_id) || '').toLowerCase(), p = person.toLowerCase();
+      const n = (t.name || '').trim().toLowerCase(), p = person.toLowerCase();
       const same = n === p || (!p.includes(' ') && n.split(' ')[0] === p && firstCount.get(p) === 1);
       return same && t.start_date <= date && date <= t.end_date && (!t.shift || shiftPart(t.shift) === shiftPart(shiftLabel));
     });
@@ -2240,7 +2239,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     if (key === 'notes' && isLead()) loadMyNotes();
     if (key === 'timeoff') renderTimeOffPage();
     if (key === 'training') renderLinks();
-    if (key === 'schedule' && supervisor) { Object.keys(schedAtt).forEach(k => delete schedAtt[k]); renderSchedule(); }
+    if (key === 'schedule' && canSeeMarks()) { Object.keys(schedAtt).forEach(k => delete schedAtt[k]); renderSchedule(); }
     if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); loadTimeOff(); loadAttendance(); }
   };
 
