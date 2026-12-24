@@ -923,6 +923,12 @@
     const first = (me?.name || '').split(' ')[0];
     $('homeTitle').textContent = hello + (first ? ', ' + first : '') + '!';
     $('homeDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    // "You're on the Afternoon shift today" when this person is on today's schedule.
+    const myName = (me?.name || '').trim().toLowerCase(), myFirst = myName.split(' ')[0];
+    const mine = !myName ? [] : (schedFor(weekKey(new Date())).days.find(d => d.day === todayName())?.sessions || []).filter(x =>
+      [x.lead, ...x.callers].filter(Boolean).some(r => { const p = entry(r).person.toLowerCase(); return p === myName || p === myFirst; }));
+    $('homeShift').textContent = mine.length ? 'You’re on the ' + mine.map(x => (x.label || 'Shift') + ' shift').join(' and the ') + ' today' + (mine.some(x => x.time) ? ' (' + mine.map(x => x.time).filter(Boolean).join(', ') + ').' : '.') : '';
+    $('homeShift').hidden = !mine.length;
 
     const todayKey = ymd(new Date());
     const live = data('announcement').items
