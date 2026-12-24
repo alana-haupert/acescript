@@ -594,3 +594,13 @@ header{flex-wrap:wrap;row-gap:10px}
 .fitTable tr.under td:nth-child(2){color:#a3362b;font-weight:700}
 .fitTable tr.over td:nth-child(2){color:#8a5a00;font-weight:700}
 .fitTable tr.ok td:nth-child(2){color:#1d6b3e;font-weight:700}
+.avLogTitle{margin:22px 0 2px;font-size:16px;color:var(--navy)}
+.avLog{list-style:none;padding:0;margin:8px 0 0}
+.avLog li{padding:10px 0;border-top:1px solid #e3eaef}
+.avLogHead{display:flex;align-items:center;gap:8px}
+.avLogSlots{margin:4px 0 0;font-size:14px}
+.avLogChange{margin:4px 0 0;font-size:13px;display:flex;flex-wrap:wrap;gap:10px}
+.avAdd{color:#1d6b3e;font-weight:700}
+.avDel{color:#a3362b;font-weight:700}
+.avLogWrap{margin-top:6px}
+.avLogWrap summary{cursor:pointer;color:var(--navy);font-weight:700;font-size:13px}

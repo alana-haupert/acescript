@@ -2335,6 +2335,40 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     const wrap = el('div', 'avWrap'); wrap.append(t);
     return wrap;
   }
+  // Slots in schedule order, grouped by day: "Monday: Afternoon, Evening · Friday: Afternoon".
+  const avDayOrder = k => DAYS.indexOf(k.split('|')[0]) * 10 + STD_SHIFTS.findIndex(x => shiftPart(x.label) === shiftPart(k.split('|')[1]));
+  function avSlotsText(slots) {
+    const by = new Map();
+    [...(slots || [])].sort((a, b) => avDayOrder(a) - avDayOrder(b)).forEach(k => { const [d, l] = k.split('|'); if (!by.has(d)) by.set(d, []); by.get(d).push(l); });
+    return by.size ? [...by].map(([d, ls]) => d + ': ' + ls.join(', ')).join(' · ') : 'No shifts checked';
+  }
+  const avShort = k => { const [d, l] = k.split('|'); return d.slice(0, 3) + ' ' + l.toLowerCase(); };
+  // Each saved version, newest first, with what changed from the one before.
+  function avHistory(rows) {
+    if (!rows || !rows.length) return el('p', 'emptyNote', 'Nothing sent yet.');
+    const ul = el('ul', 'avLog');
+    rows.forEach((r, i) => {
+      const prev = rows[i + 1];
+      const li = el('li');
+      const head = el('div', 'avLogHead');
+      head.append(el('strong', null, new Date(r.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })));
+      if (i === 0) head.append(el('span', 'toPill approved', 'Current'));
+      li.append(head, el('p', 'avLogSlots', avSlotsText(r.slots)));
+      if (prev) {
+        const added = (r.slots || []).filter(k => !(prev.slots || []).includes(k)).sort((a, b) => avDayOrder(a) - avDayOrder(b));
+        const removed = (prev.slots || []).filter(k => !(r.slots || []).includes(k)).sort((a, b) => avDayOrder(a) - avDayOrder(b));
+        const ch = el('p', 'avLogChange');
+        if (added.length) ch.append(el('span', 'avAdd', '+ ' + added.map(avShort).join(', ')));
+        if (removed.length) ch.append(el('span', 'avDel', '− ' + removed.map(avShort).join(', ')));
+        if (!added.length && !removed.length) ch.append(el('span', 'hint', (r.notes || '') !== (prev.notes || '') ? 'Same shifts; comments changed.' : 'No changes.'));
+        li.append(ch);
+      } else { const ch = el('p', 'avLogChange'); ch.append(el('span', 'hint', 'First time sent.')); li.append(ch); }
+      if (r.notes) li.append(el('p', 'avNote', '“' + r.notes + '”'));
+      ul.append(li);
+    });
+    return ul;
+  }
+
   let avMine = null;
   async function loadMyAvailability() {
     if (!db || !me) return;
@@ -2350,6 +2384,8 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
       td.append(lab);
     }));
     $('avNotes').value = avMine.notes || '';
+    const { data: log } = await db.from('ace_availability_log').select('slots,notes,created_at').eq('user_id', me.id).order('created_at', { ascending: false }).limit(50);
+    $('avMyLog').replaceChildren(avHistory(log || []));
     $('avUpdated').textContent = row?.updated_at ? 'Last saved ' + new Date(row.updated_at).toLocaleString() + '. Change it any time your availability changes.' : 'Let us know when you can work. Update it any time your schedule changes (a new semester, a new job, classes).';
   }
   $('avSave').onclick = async () => {
@@ -2370,6 +2406,9 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     const list = await loadAvailAll();
     if (!list) return;
     $('avListStatus').textContent = '';
+    const { data: logRows } = await db.from('ace_availability_log').select('user_id,slots,notes,created_at').order('created_at', { ascending: false }).limit(1000);
+    const logBy = new Map();
+    (logRows || []).forEach(r => { if (!logBy.has(r.user_id)) logBy.set(r.user_id, []); logBy.get(r.user_id).push(r); });
     $('avSummary').replaceChildren(avTable((td, c, day) => {
       const who = list.filter(r => hasSlot(r, day, { label: c.key.split('|')[1] })).map(r => r.short);
       td.append(el('div', 'avTime', c.time || ''), el('div', 'avCount', who.length + ' available'));
@@ -2390,6 +2429,12 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
           if (e) $('avListStatus').textContent = 'Could not remove: ' + e.message; else { loadAvailability(); loadEdAvail(); }
         }, 'Remove ' + r.name + '’s spreadsheet availability'));
         if (r.notes) li.append(el('p', 'avNote', r.notes));
+        const hist = r.user_id && logBy.get(r.user_id);
+        if (hist && hist.length) {
+          const det = el('details', 'avLogWrap');
+          det.append(el('summary', null, 'Availability record (' + hist.length + ' sent)'), avHistory(hist));
+          li.append(det);
+        }
         ul.append(li);
       });
       out.push(el('h3', null, 'Responses and comments'), ul);
