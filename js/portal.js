@@ -194,7 +194,7 @@
     let items = (Array.isArray(d.items) ? d.items : []).filter(isObj).map(a => ({
       id: a.id || newId(), title: a.title || '', text: a.text || '', from: a.from || '', posted: a.posted || '', until: a.until || '', pinned: !!a.pinned
     }));
-    if (!items.length && typeof d.text === 'string' && d.text.trim()) items = [{ id: newId(), title: 'Announcement', text: d.text.trim(), posted: '', until: '', pinned: false }];
+    if (!items.length && typeof d.text === 'string' && d.text.trim()) items = [{ id: newId(), title: 'Announcement', text: d.text.trim(), from: '', posted: '', until: '', pinned: false }];
     return { items };
   }
   const data = key => store[key]?.data || normalize(key, null);
@@ -644,9 +644,65 @@
     return CAMP_GROUPS.map(([key, title]) => ({ key, title, list: by[key] })).filter(g => g.list.length);
   }
 
+  /* ---------- Campaign calendar: built from each campaign's start and end dates ---------- */
+  const CAL_COLORS = ['#00a0df', '#e8697d', '#6cc24a', '#f0a830', '#9b6dd6', '#2bb5a8', '#d9534f', '#5b7fd6'];
+  let calMonth = null;   // first day of the month shown, 'YYYY-MM-01'
+  const goCamp = id => document.getElementById('camp-' + id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function renderCampCal(all) {
+    const box = $('campCal');
+    const dated = all.filter(c => c.start || c.end).map((c, i) => ({ c, from: c.start || c.end, to: c.end || c.start, color: CAL_COLORS[i % CAL_COLORS.length] }));
+    box.hidden = !dated.length;
+    if (!dated.length) return;
+    const today = ymd(new Date());
+    if (!calMonth) calMonth = today.slice(0, 8) + '01';
+    const first = parseYmd(calMonth);
+    const y = first.getFullYear(), m = first.getMonth();
+    const start = addDays(first, -first.getDay());                    // Sunday on or before the 1st
+    const nav = el('div', 'calHead');
+    const prev = smallBtn('‹', '', () => { calMonth = ymd(new Date(y, m - 1, 1)); renderCampCal(all); }, 'Previous month');
+    const next = smallBtn('›', '', () => { calMonth = ymd(new Date(y, m + 1, 1)); renderCampCal(all); }, 'Next month');
+    const title = el('h2', null, first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }));
+    const todayBtn = smallBtn('Today', 'calToday', () => { calMonth = today.slice(0, 8) + '01'; renderCampCal(all); });
+    nav.append(el('span', 'calIcon', '📅'), title, el('span', 'calSpacer'), prev, todayBtn, next);
+    const grid = el('div', 'calGrid'); grid.setAttribute('role', 'grid');
+    ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(d => grid.append(el('div', 'calDow', d)));
+    const cells = Math.ceil((first.getDay() + new Date(y, m + 1, 0).getDate()) / 7) * 7;
+    for (let i = 0; i < cells; i++) {
+      const d = addDays(start, i), k = ymd(d);
+      const cell = el('div', 'calDay' + (d.getMonth() !== m ? ' out' : '') + (k === today ? ' today' : ''));
+      cell.append(el('span', 'calNum', String(d.getDate())));
+      dated.filter(x => x.from <= k && k <= x.to).forEach(x => {
+        const isStart = k === x.from, isEnd = k === x.to, weekStart = d.getDay() === 0 || d.getDate() === 1;
+        const bar = el('button', 'calBar' + (isStart ? ' first' : '') + (isEnd ? ' last' : ''));
+        bar.type = 'button'; bar.style.background = x.color;
+        bar.title = (x.c.name || 'Campaign') + ': ' + fmtDate(x.from) + (x.to !== x.from ? ' – ' + fmtDate(x.to) : '');
+        bar.textContent = isStart || weekStart ? (x.c.name || 'Campaign') : ' ';
+        bar.onclick = () => goCamp(x.c.id);
+        cell.append(bar);
+      });
+      grid.append(cell);
+    }
+    // Coming up: running now and next, soonest first.
+    const upcoming = dated.filter(x => x.to >= today).sort((a, b) => a.from.localeCompare(b.from));
+    const ul = el('ul', 'calUpcoming');
+    upcoming.forEach(x => {
+      const li = el('li'); const a = el('button', 'calItem'); a.type = 'button'; a.onclick = () => goCamp(x.c.id);
+      const days = Math.round((parseYmd(x.from) - parseYmd(today)) / 864e5);
+      a.append(el('span', 'calDot'), el('strong', null, x.c.name || 'Campaign'), el('span', 'hint', fmtDate(x.from) + (x.to !== x.from ? ' – ' + fmtDate(x.to) : '')),
+        el('span', 'calWhen' + (x.from <= today ? ' now' : ''), x.from <= today ? 'Happening now' : days === 1 ? 'Starts tomorrow' : 'Starts in ' + days + ' days'));
+      a.querySelector('.calDot').style.background = x.color;
+      li.append(a); ul.append(li);
+    });
+    const side = el('div', 'calSide');
+    side.append(el('h3', null, 'Coming up'), upcoming.length ? ul : el('p', 'emptyNote', 'No upcoming campaigns yet.'));
+    const body = el('div', 'calBody'); body.append(grid, side);
+    box.replaceChildren(nav, body);
+  }
+
   function renderCampaigns() {
     const groups = campGroups(data('campaigns').campaigns);
     const list = groups.flatMap(g => g.list);
+    renderCampCal(data('campaigns').campaigns);
     $('campJump').replaceChildren(...(list.length > 1 ? list.map(c => {
       const a = el('a', 'campChipLink', c.name || 'Untitled'); a.href = '#campaigns'; a.onclick = e => { e.preventDefault(); document.getElementById('camp-' + c.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; return a;
     }) : []));

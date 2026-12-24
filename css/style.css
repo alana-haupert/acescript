@@ -604,3 +604,34 @@ header{flex-wrap:wrap;row-gap:10px}
 .avDel{color:#a3362b;font-weight:700}
 .avLogWrap{margin-top:6px}
 .avLogWrap summary{cursor:pointer;color:var(--navy);font-weight:700;font-size:13px}
+/* Campaign calendar */
+.campCal{margin-bottom:16px}
+.calHead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.calHead h2{margin:0;font-size:20px}
+.calIcon{font-size:20px}
+.calSpacer{flex:1}
+.calHead .control{padding:4px 12px;font-size:16px;line-height:1.2}
+.calHead .control.calToday{font-size:13px}
+.calBody{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px;align-items:start}
+.calGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid #dbe5ec;border-radius:12px;overflow:hidden;background:#dbe5ec;gap:1px}
+.calDow{background:var(--navy,#0f2439);color:#fff;font-size:12px;font-weight:700;text-align:center;padding:6px 0}
+.calDay{background:#fff;min-height:78px;padding:4px 0 6px;display:flex;flex-direction:column;gap:3px}
+.calDay.out{background:#f6f8fa}
+.calDay.out .calNum{color:#a7b3bd}
+.calNum{font-size:12px;font-weight:700;color:var(--navy);padding:0 6px;align-self:flex-start;height:20px;line-height:20px}
+.calDay.today .calNum{background:#00a0df;color:#fff;border-radius:999px;padding:0 7px;margin-left:3px}
+.calBar{display:block;border:0;color:#fff;font:inherit;font-size:11px;font-weight:700;text-align:left;padding:2px 6px;height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border-radius:0}
+.calBar.first{margin-left:4px;border-radius:6px 0 0 6px}
+.calBar.last{margin-right:4px;border-radius:0 6px 6px 0}
+.calBar.first.last{border-radius:6px}
+.calBar:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+.calSide h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.calUpcoming{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.calItem{width:100%;text-align:left;background:#f4f8fb;border:1px solid #dbe5ec;border-radius:10px;padding:10px 12px;font:inherit;cursor:pointer;display:grid;grid-template-columns:12px 1fr;column-gap:8px;row-gap:2px;align-items:center}
+.calItem:hover{border-color:#7fcdee}
+.calDot{width:12px;height:12px;border-radius:999px;grid-row:span 3}
+.calItem .hint{font-size:12px;margin:0}
+.calWhen{font-size:12px;font-weight:700;color:#0b4f6c}
+.calWhen.now{color:#1d6b3e}
+@media (max-width:820px){.calBody{grid-template-columns:1fr}.calDay{min-height:58px}.calBar{font-size:10px;height:16px}}
+@media print{.campCal{display:none}}
