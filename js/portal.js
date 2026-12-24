@@ -28,6 +28,8 @@
   const SCHED_REMINDER = 'Want to pick up an extra shift or change shifts? First, let your lead know. Each shift can have up to 6 people, including the lead.';
   const MAX_PER_SHIFT = 6;
   // People on a shift, counting the lead and each caller once.
+  // "Afternoon · 3:00 - 5:00pm" -> "afternoon": the shift's name without its hours.
+  const shiftPart = n => String(n || '').split(' · ')[0].trim().toLowerCase();
   const shiftSize = s => new Set([s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person.toLowerCase()).filter(Boolean)).size;
 
   const store = {};          // key -> { data, at } as last loaded / published
@@ -479,7 +481,7 @@
     const offFor = (person, date, shiftLabel) => offs.some(t => {
       const n = (names.get(t.user_id) || '').toLowerCase(), p = person.toLowerCase();
       const same = n === p || (!p.includes(' ') && n.split(' ')[0] === p && firstCount.get(p) === 1);
-      return same && t.start_date <= date && date <= t.end_date && (!t.shift || t.shift === shiftLabel);
+      return same && t.start_date <= date && date <= t.end_date && (!t.shift || shiftPart(t.shift) === shiftPart(shiftLabel));
     });
     schedAtt[week] = { status, reported, offFor, anyOff: offs.length > 0 };
     if (viewWeek === week && !$('scheduleView').hidden) renderSchedule();
@@ -1867,7 +1869,7 @@
     const offFor = (person, date, shiftLabel) => (off.data || []).some(t => {
       const n = (names.get(t.user_id) || '').toLowerCase(), p = person.toLowerCase();
       const same = n === p || (!p.includes(' ') && n.split(' ')[0] === p && firstCount.get(p) === 1);
-      return same && t.start_date <= date && date <= t.end_date && (!t.shift || t.shift === shiftLabel);
+      return same && t.start_date <= date && date <= t.end_date && (!t.shift || shiftPart(t.shift) === shiftPart(shiftLabel));
     });
 
     // One entry per person per day per time range (like Weekly hours). If two reports differ, the better one wins.
@@ -2030,13 +2032,23 @@
     : fmtDate(r.start_date) + ' – ' + fmtDate(r.end_date) + ' · All day';
   const notSetUp = e => /schema cache|does not exist/i.test(e.message);
 
+  // Morning, Afternoon and Evening are always offered. For one day, each shows that day's hours
+  // (Friday's afternoon can differ), plus any other shift that day has.
+  const TO_SHIFTS = [{ label: 'Morning', time: '9:00am - 12:00pm' }, { label: 'Afternoon', time: '3:00 - 5:00pm' }, { label: 'Evening', time: '5:30 - 8:30pm' }];
   function toFillShifts() {
     const date = $('toStart').value, multi = $('toEnd').value && $('toEnd').value > date;
-    const day = date ? schedFor(weekKey(date)).days.find(d => d.day === dayOf(date)) : null;
-    const prev = $('toShift').value;
-    $('toShift').replaceChildren(new Option('All day', ''), ...(multi ? [] : (day?.sessions || []).map(s => new Option(shiftName(s), shiftName(s)))));
-    $('toShift').value = [...$('toShift').options].some(o => o.value === prev) ? prev : '';
-    $('toShift').disabled = multi;
+    const day = date && !multi ? schedFor(weekKey(date)).days.find(d => d.day === dayOf(date)) : null;
+    const prevPart = shiftPart($('toShift').value);
+    const opts = TO_SHIFTS.map(s => {
+      const real = day?.sessions.find(x => shiftPart(x.label) === shiftPart(s.label) && x.time);
+      const name = shiftName(real || s);
+      return new Option(multi ? s.label + ' shifts (each day)' : name, real ? name : shiftName(s));
+    });
+    (day?.sessions || []).forEach(x => { if (!TO_SHIFTS.some(s => shiftPart(s.label) === shiftPart(x.label))) opts.push(new Option(shiftName(x), shiftName(x))); });
+    $('toShift').replaceChildren(new Option(multi ? 'All day, every day' : 'All day', ''), ...opts);
+    const keep = [...$('toShift').options].find(o => o.value && shiftPart(o.value) === prevPart);
+    $('toShift').value = keep ? keep.value : '';
+    $('toShift').disabled = false;
   }
   $('toStart').onchange = toFillShifts;
   $('toEnd').onchange = toFillShifts;
@@ -2047,7 +2059,7 @@
     if (start < today) { $('toStatus').textContent = 'Choose today or a later date.'; return; }
     if (end < start) { $('toStatus').textContent = 'The “through” date is before the first date.'; return; }
     $('toSend').disabled = true; $('toStatus').textContent = 'Sending…';
-    const { error } = await db.from('ace_time_off').insert({ user_id: me.id, start_date: start, end_date: end, shift: end > start ? '' : $('toShift').value, reason: $('toReason').value.trim() });
+    const { error } = await db.from('ace_time_off').insert({ user_id: me.id, start_date: start, end_date: end, shift: $('toShift').value, reason: $('toReason').value.trim() });
     $('toSend').disabled = false;
     if (error) { $('toStatus').textContent = notSetUp(error) ? 'Time off requests aren’t set up in the database yet (see README.md).' : 'Could not send: ' + error.message; return; }
     $('toStart').value = $('toEnd').value = $('toReason').value = ''; toFillShifts();
