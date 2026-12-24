@@ -29,6 +29,8 @@
   const MAX_PER_SHIFT = 6;
   // People on a shift, counting the lead and each caller once.
   // "Afternoon · 3:00 - 5:00pm" -> "afternoon": the shift's name without its hours.
+  // The usual shifts, offered on the shift report and time off forms even on days the schedule doesn't list them.
+  const STD_SHIFTS = [{ label: 'Morning', time: '9:00am - 12:00pm' }, { label: 'Afternoon', time: '3:00 - 5:00pm' }, { label: 'Evening', time: '5:30 - 8:30pm' }];
   const shiftPart = n => String(n || '').split(' · ')[0].trim().toLowerCase();
   const shiftSize = s => new Set([s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person.toLowerCase()).filter(Boolean)).size;
 
@@ -1534,12 +1536,17 @@
   function repFillShifts() {
     const date = $('repDate').value;
     const day = schedFor(weekKey(date)).days.find(d => d.day === dayOf(date));
-    repShifts = day ? day.sessions : [];
+    // That day's scheduled shifts, plus any usual shift (Morning, Afternoon, Evening) it doesn't have, in that order.
+    const real = day ? day.sessions : [];
+    const extra = STD_SHIFTS.filter(s => !real.some(x => shiftPart(x.label) === shiftPart(s.label))).map(s => ({ label: s.label, time: s.time, lead: '', callers: [] }));
+    const order = s => { const i = STD_SHIFTS.findIndex(x => shiftPart(x.label) === shiftPart(s.label)); return i < 0 ? STD_SHIFTS.length : i; };
+    repShifts = [...real, ...extra].sort((a, b) => order(a) - order(b));
     const sel = $('repShift'), prev = sel.value;
     sel.replaceChildren(...repShifts.map((s, i) => new Option(shiftName(s), String(i))), new Option(shiftName(null), 'other'));
     // Default to a shift I lead that day, otherwise the first one.
     const mine = repShifts.findIndex(s => me?.name && entry(s.lead).person.toLowerCase() === me.name.split(' ')[0].toLowerCase());
-    sel.value = repPicked && [...sel.options].some(o => o.value === prev) ? prev : String(mine >= 0 ? mine : repShifts.length ? 0 : 'other');
+    const firstReal = repShifts.findIndex(x => x.callers.length || x.lead);
+    sel.value = repPicked && [...sel.options].some(o => o.value === prev) ? prev : String(mine >= 0 ? mine : firstReal >= 0 ? firstReal : repShifts.length ? 0 : 'other');
   }
   const repShift = () => $('repShift').value === 'other' ? null : repShifts[+$('repShift').value];
 
@@ -2034,7 +2041,7 @@
 
   // Morning, Afternoon and Evening are always offered. For one day, each shows that day's hours
   // (Friday's afternoon can differ), plus any other shift that day has.
-  const TO_SHIFTS = [{ label: 'Morning', time: '9:00am - 12:00pm' }, { label: 'Afternoon', time: '3:00 - 5:00pm' }, { label: 'Evening', time: '5:30 - 8:30pm' }];
+  const TO_SHIFTS = STD_SHIFTS;
   function toFillShifts() {
     const date = $('toStart').value, multi = $('toEnd').value && $('toEnd').value > date;
     const day = date && !multi ? schedFor(weekKey(date)).days.find(d => d.day === dayOf(date)) : null;
