@@ -13,7 +13,7 @@ Everything on the site requires signing in.
 | Level | What they can do |
 | --- | --- |
 | Caller | View everything: home, calling guide, schedule, campaigns, planned giving, training; request time off |
-| Lead | Same as a caller, plus the Shift report page (mark who was on time, late or a no-show) and the Notes page (send a note to the ACE manager) |
+| Lead | Same as a caller, plus the Shift report page (mark who was on time, late, called off (with a required reason) or a no-show) and the Notes page (send a note to the ACE manager) |
 | Supervisor | Also edit scripts, the schedule, campaign info and planned giving and the training page, post home page announcements, and add, reset or remove people |
 
 - Founding supervisors, always supervisors: alana.haupert@usu.edu and jonathan.young@usu.edu.
@@ -73,7 +73,7 @@ Tables in the Supabase project set in `js/config.js`:
 - `ace_content`: one row each for `schedule`, `campaigns`, `planned_giving`, `links` and `announcement` (JSON; `links` holds the Training page and is created the first time it is published; announcements are a list of posts, each with an optional end date and pin). Staff read; supervisors write. The schedule holds a regular weekly schedule plus optional plans for specific weeks (`weeks`, keyed by each week’s Monday).
 - `ace_staff`: one row per person, with their email, name and role (`caller`, `lead`, `supervisor`).
 - `ace_settings`: supervisor-only settings (the starting password).
-- `ace_shift_reports`: shift reports from leads (attendance and notes). Leads see and update their own; supervisors read them all in Supervisor tools → Shift reports and mark them read. Supervisor tools → Weekly hours totals each person’s hours for a week from these reports (late minutes are taken off; no-shows get 0) and downloads them as a CSV. Supervisor tools → Attendance shows no-shows and late arrivals per person for any dates (no-shows on approved time off count as excused).
+- `ace_shift_reports`: shift reports from leads (attendance and notes). Leads see and update their own; supervisors read them all in Supervisor tools → Shift reports and mark them read. Supervisor tools → Weekly hours totals each person’s hours for a week from these reports (late minutes are taken off; call-offs and no-shows get 0) and downloads them as a CSV. Supervisor tools → Attendance shows no-shows, call-offs and late arrivals per person for any dates (a no-show or call-off on approved time off counts as excused).
 - `ace_lead_notes`: notes leads send from the Notes page. Leads see their own; supervisors read them all in Supervisor tools → Notes from leads.
 - `ace_time_off`: time off requests from anyone on staff (Time off page). People see their own and can cancel a pending one; supervisors approve or deny them in Supervisor tools → Time off requests.
 - Storage bucket `ace-files` (private): the training binder PDF (`training-binder.pdf`) shown on the Training page. Signed-in staff can open it through a short-lived link; supervisors replace it in Supervisor tools → Training. Keep internal documents here, not in this public repo.

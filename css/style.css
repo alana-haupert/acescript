@@ -486,3 +486,10 @@ header{flex-wrap:wrap;row-gap:10px}
 .person.st-absent .attTag{text-decoration:none}
 .noRep{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:700;color:#7a4b00;background:#fff7e6;border:1px dashed #edc57a;border-radius:999px;padding:1px 7px;text-transform:none;letter-spacing:0;vertical-align:middle}
 @media print{.attLegend,.attTag,.noRep{display:none}.person.st-absent,.person.st-late,.person.st-off{background:none;box-shadow:none;text-decoration:none;color:inherit}}
+/* Called off */
+.segOpt:has(input:checked).calledoff{background:#ece6f7;color:#553090}
+.repPill.calledoff{background:#ece6f7;color:#553090}
+.person.st-calledoff{background:#ece6f7;color:#553090;box-shadow:inset 0 0 0 1px #c6b5e6}
+.repNote.needReason{border-color:#9b7fd0!important;background:#faf8fe!important}
+.repNote.missing{border-color:#a3362b!important;outline:2px solid #f2c4bd}
+@media print{.person.st-calledoff{background:none;box-shadow:none;color:inherit}}

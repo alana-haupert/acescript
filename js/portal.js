@@ -411,6 +411,7 @@
           const r = att.status.get(key + '|' + person.toLowerCase());
           const off = att.offFor(person, date, shiftName(s));
           if (r && r.status === 'absent' && !off) return { cls: 'absent', tag: 'No-show', title: person + ' did not come in' };
+          if (r && r.status === 'calledoff' && !off) return { cls: 'calledoff', tag: 'Called off', title: person + ' called off' + (r.note ? ': ' + r.note : '') };
           if (off) return { cls: 'off', tag: 'Time off', title: person + ' had approved time off' };
           if (r && r.status === 'late') return { cls: 'late', tag: r.minutes ? 'Late ' + r.minutes + 'm' : 'Late', title: person + ' came in late' };
           return null;
@@ -459,7 +460,7 @@
       db.from('ace_time_off').select('user_id,start_date,end_date,shift').eq('status', 'approved').lte('start_date', to).gte('end_date', week),
       db.from('ace_staff').select('user_id,name')]);
     if (rep.error) { schedAtt[week] = { error: true }; return; }
-    const rank = { present: 3, late: 2, absent: 1 };
+    const rank = { present: 3, late: 2, calledoff: 1.5, absent: 1 };
     const status = new Map(), reported = new Set();
     for (const r of rep.data || []) {
       reported.add(r.shift_date + '|' + r.shift_key);
@@ -467,7 +468,7 @@
         if (!a.name || !(a.status in rank)) continue;
         const k = r.shift_date + '|' + r.shift_key + '|' + a.name.trim().toLowerCase();
         const prev = status.get(k);
-        if (!prev || rank[a.status] > rank[prev.status]) status.set(k, { status: a.status, minutes: +a.minutes || 0 });
+        if (!prev || rank[a.status] > rank[prev.status]) status.set(k, { status: a.status, minutes: +a.minutes || 0, note: a.note || '' });
       }
     }
     // Same name matching as the Attendance page: a full name, or a first name only one person has.
@@ -1468,7 +1469,7 @@
   };
 
   /* ---------- Shift reports ---------- */
-  const STATUS = { present: 'On time', late: 'Late', absent: 'No-show' };
+  const STATUS = { present: 'On time', late: 'Late', calledoff: 'Called off', absent: 'No-show' };
   const isLead = () => ['lead', 'supervisor'].includes(me?.role);
   let repShifts = [];        // shifts offered for the chosen date
   let repRows = [];          // attendance being edited
@@ -1481,9 +1482,9 @@
   const dayOf = ymdStr => { const d = parseYmd(ymdStr); return d ? DAYS[(d.getDay() + 6) % 7] : ''; };
   const longDate = s => { const d = parseYmd(s); return d ? d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : s; };
   function tally(att) {
-    const c = { present: 0, late: 0, absent: 0 };
+    const c = { present: 0, late: 0, calledoff: 0, absent: 0 };
     (att || []).forEach(a => { if (c[a.status] != null) c[a.status]++; });
-    return [c.present + ' on time', c.late + ' late', c.absent + ' no-show'].join(' · ');
+    return [c.present + ' on time', c.late + ' late', ...(c.calledoff ? [c.calledoff + ' called off'] : []), c.absent + ' no-show'].join(' · ');
   }
   function statusText(a) { return a.status === 'late' && a.minutes ? 'Late ' + a.minutes + ' min' : (STATUS[a.status] || a.status); }
 
@@ -1535,15 +1536,22 @@
       const group = 'rep_' + newId();
       Object.entries(STATUS).forEach(([v, t]) => {
         const lab = el('label', 'segOpt ' + v); const rb = el('input'); rb.type = 'radio'; rb.name = group; rb.value = v; rb.checked = r.status === v;
-        rb.onchange = () => { r.status = v; repDrawPeople(); };
+        rb.onchange = () => {
+          r.status = v; repDrawPeople();
+          if (v === 'calledoff') $('repPeople').querySelectorAll('.repNote')[i]?.focus();
+        };
         lab.append(rb, document.createTextNode(t)); seg.append(lab);
       });
       const mins = el('input', 'repMins'); mins.type = 'number'; mins.min = '1'; mins.max = '600'; mins.placeholder = 'Min late';
       mins.value = r.minutes; mins.hidden = r.status !== 'late'; mins.setAttribute('aria-label', 'Minutes late for ' + (r.name || 'this person'));
       mins.oninput = () => { r.minutes = mins.value; };
-      const note = el('input', 'repNote'); note.placeholder = 'Note (optional)'; note.value = r.note; note.maxLength = 500;
-      note.setAttribute('aria-label', 'Note about ' + (r.name || 'this person'));
-      note.oninput = () => { r.note = note.value; };
+      const off = r.status === 'calledoff';
+      const note = el('input', 'repNote' + (off ? ' needReason' : '')); note.value = r.note; note.maxLength = 500;
+      note.placeholder = off ? 'Why did they call off? (required)' : 'Note (optional)';
+      note.required = off;
+      note.setAttribute('aria-label', (off ? 'Reason ' + (r.name || 'this person') + ' called off (required)' : 'Note about ' + (r.name || 'this person')));
+      note.oninput = () => { r.note = note.value; note.classList.toggle('missing', off && !note.value.trim()); };
+      if (off && r.missing && !r.note.trim()) note.classList.add('missing');
       row.append(who, seg, mins, note);
       if (r.added) row.append(smallBtn('✕', 'danger', () => { repRows.splice(i, 1); repDrawPeople(); }, 'Remove ' + (r.name || 'this person')));
       return row;
@@ -1561,6 +1569,14 @@
       minutes: r.status === 'late' && +r.minutes > 0 ? Math.round(+r.minutes) : null, note: r.note.trim()
     }));
     if (!attendance.length && !$('repNotes').value.trim()) { $('repStatus').textContent = 'Add at least one person or a note before sending.'; return; }
+    const noReason = repRows.filter(r => r.name.trim() && r.status === 'calledoff' && !r.note.trim());
+    if (noReason.length) {
+      repRows.forEach(r => { r.missing = noReason.includes(r); });
+      repDrawPeople();
+      $('repStatus').textContent = 'Add a reason for ' + noReason.map(r => r.name.trim()).join(', ') + ' calling off.';
+      $('repPeople').querySelector('.repNote.missing')?.focus();
+      return;
+    }
     $('repSend').disabled = true;
     $('repStatus').textContent = 'Sending…';
     const { error } = await db.from('ace_shift_reports').upsert({
@@ -1665,11 +1681,11 @@
       if (att.length) {
         const list = el('div', 'repAtt');
         // No-shows and late people first, so they stand out.
-        const order = { absent: 0, late: 1, present: 2 };
+        const order = { absent: 0, calledoff: 1, late: 2, present: 3 };
         att.slice().sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3)).forEach(a => {
           const line = el('div', 'repAttRow');
           line.append(el('span', 'repName', a.name), el('span', 'repPill ' + (a.status || ''), statusText(a)));
-          if (a.note) line.append(el('span', 'repAttNote', a.note));
+          if (a.note) line.append(el('span', 'repAttNote', (a.status === 'calledoff' ? 'Reason: ' : '') + a.note));
           list.append(line);
         });
         c.append(list);
@@ -1714,7 +1730,7 @@
     const people = new Map();   // lower name -> totals
     const person = name => {
       const k = name.trim().toLowerCase();
-      if (!people.has(k)) people.set(k, { name: name.trim(), scheduled: 0, worked: 0, present: 0, late: 0, absent: 0, unknown: 0, slots: new Map() });
+      if (!people.has(k)) people.set(k, { name: name.trim(), scheduled: 0, worked: 0, present: 0, late: 0, calledoff: 0, absent: 0, unknown: 0, slots: new Map() });
       return people.get(k);
     };
     // Scheduled hours: from the schedule, for the whole week.
@@ -1722,7 +1738,7 @@
 
     // Worked hours: one slot per person per day per time range, so someone listed in two shifts
     // for one stretch (e.g. "Mary (4:30-7:30)") counts once. If two reports differ, the better one wins.
-    const rank = { present: 3, late: 2, absent: 1 };
+    const rank = { present: 3, late: 2, calledoff: 1.5, absent: 1 };
     const reported = new Set();
     for (const r of rows || []) {
       const dayName = dayOf(r.shift_date);
@@ -1752,22 +1768,22 @@
     hrsRows = [...people.values()].filter(p => p.scheduled || p.slots.size).sort((a, b) => a.name.localeCompare(b.name));
     const table = el('table', 'hrsTable');
     const thead = el('thead'), hr = el('tr');
-    ['Name', 'Scheduled hours', 'Hours worked', 'On time', 'Late', 'No-show'].forEach(t => { const th = el('th', null, t); th.scope = 'col'; hr.append(th); });
+    ['Name', 'Scheduled hours', 'Hours worked', 'On time', 'Late', 'Called off', 'No-show'].forEach(t => { const th = el('th', null, t); th.scope = 'col'; hr.append(th); });
     thead.append(hr);
     const tbody = el('tbody');
-    const tot = { scheduled: 0, worked: 0, present: 0, late: 0, absent: 0 };
+    const tot = { scheduled: 0, worked: 0, present: 0, late: 0, calledoff: 0, absent: 0 };
     hrsRows.forEach(p => {
       const tr = el('tr');
       const nameCell = el('th', null, p.name); nameCell.scope = 'row';
       if (p.unknown) nameCell.append(el('span', 'hint', ' (' + p.unknown + ' shift' + (p.unknown === 1 ? '' : 's') + ' with no time listed, not counted)'));
       const worked = el('td', 'num', fmtHours(p.worked));
-      tr.append(nameCell, el('td', 'num', fmtHours(p.scheduled)), worked, el('td', 'num', p.present), el('td', 'num', p.late || ''), el('td', 'num' + (p.absent ? ' bad' : ''), p.absent || ''));
+      tr.append(nameCell, el('td', 'num', fmtHours(p.scheduled)), worked, el('td', 'num', p.present), el('td', 'num', p.late || ''), el('td', 'num', p.calledoff || ''), el('td', 'num' + (p.absent ? ' bad' : ''), p.absent || ''));
       tbody.append(tr);
       Object.keys(tot).forEach(k => { tot[k] += p[k]; });
     });
     const tfoot = el('tfoot'), fr = el('tr');
     const tl = el('th', null, 'Total'); tl.scope = 'row';
-    fr.append(tl, el('td', 'num', fmtHours(tot.scheduled)), el('td', 'num', fmtHours(tot.worked)), el('td', 'num', tot.present), el('td', 'num', tot.late), el('td', 'num', tot.absent));
+    fr.append(tl, el('td', 'num', fmtHours(tot.scheduled)), el('td', 'num', fmtHours(tot.worked)), el('td', 'num', tot.present), el('td', 'num', tot.late), el('td', 'num', tot.calledoff), el('td', 'num', tot.absent));
     tfoot.append(fr);
     table.append(thead, tbody, tfoot);
     $('hrsTable').replaceChildren(hrsRows.length ? table : el('p', 'emptyNote', 'Nobody on the schedule and no shift reports for this week.'));
@@ -1814,7 +1830,7 @@
     });
 
     // One entry per person per day per time range (like Weekly hours). If two reports differ, the better one wins.
-    const rank = { present: 3, late: 2, absent: 1 };
+    const rank = { present: 3, late: 2, calledoff: 1.5, absent: 1 };
     const people = new Map();
     for (const r of rep.data || []) {
       const time = r.shift_key.includes('|') ? r.shift_key.split('|')[1] : '';
@@ -1831,39 +1847,39 @@
     }
     attRows = [...people.values()].map(p => {
       const list = [...p.slots.values()].sort((a, b) => a.date.localeCompare(b.date));
-      list.forEach(x => { if (x.status === 'absent' && offFor(p.name, x.date, x.shift)) x.status = 'excused'; });
+      list.forEach(x => { if ((x.status === 'absent' || x.status === 'calledoff') && offFor(p.name, x.date, x.shift)) x.status = 'excused'; });
       const c = s => list.filter(x => x.status === s).length;
       const late = list.filter(x => x.status === 'late');
-      return { name: p.name, list, shifts: list.length, present: c('present'), late: late.length, minutes: late.reduce((t, x) => t + x.minutes, 0), absent: c('absent'), excused: c('excused') };
-    }).sort((a, b) => b.absent - a.absent || b.late - a.late || a.name.localeCompare(b.name));
+      return { name: p.name, list, shifts: list.length, present: c('present'), late: late.length, minutes: late.reduce((t, x) => t + x.minutes, 0), absent: c('absent'), calledoff: c('calledoff'), excused: c('excused') };
+    }).sort((a, b) => b.absent - a.absent || b.calledoff - a.calledoff || b.late - a.late || a.name.localeCompare(b.name));
 
     if (!attRows.length) { $('attTable').replaceChildren(el('p', 'emptyNote', 'No shift reports between these dates.')); return; }
     const table = el('table', 'hrsTable attTable');
     const thead = el('thead'), hr = el('tr');
-    ['Name', 'Shifts', 'On time', 'Late', 'Minutes late', 'No-shows', 'Excused', 'On time %'].forEach(t => { const th = el('th', null, t); th.scope = 'col'; hr.append(th); });
+    ['Name', 'Shifts', 'On time', 'Late', 'Minutes late', 'Called off', 'No-shows', 'Excused', 'On time %'].forEach(t => { const th = el('th', null, t); th.scope = 'col'; hr.append(th); });
     thead.append(hr);
     const tbody = el('tbody');
     attRows.forEach(p => {
-      const counted = p.shifts - p.excused;
+      const counted = p.shifts - p.excused - p.calledoff;
       const pct = counted ? Math.round(p.present / counted * 100) : null;
-      const tr = el('tr', p.absent >= 2 || p.late >= 3 ? 'flag' : '');
+      const tr = el('tr', p.absent >= 2 || p.late >= 3 || p.calledoff >= 3 ? 'flag' : '');
       const th = el('th'); th.scope = 'row';
       const btn = el('button', 'linkBtn attName', p.name); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false');
       th.append(btn);
       tr.append(th, el('td', 'num', p.shifts), el('td', 'num', p.present), el('td', 'num' + (p.late ? ' warn' : ''), p.late || ''),
-        el('td', 'num', p.minutes || ''), el('td', 'num' + (p.absent ? ' bad' : ''), p.absent || ''), el('td', 'num', p.excused || ''), el('td', 'num', pct == null ? '—' : pct + '%'));
+        el('td', 'num', p.minutes || ''), el('td', 'num', p.calledoff || ''), el('td', 'num' + (p.absent ? ' bad' : ''), p.absent || ''), el('td', 'num', p.excused || ''), el('td', 'num', pct == null ? '—' : pct + '%'));
       const detail = el('tr', 'attDetail'); detail.hidden = true;
-      const td = el('td'); td.colSpan = 8;
+      const td = el('td'); td.colSpan = 9;
       const issues = p.list.filter(x => x.status !== 'present');
       if (!issues.length) td.append(el('p', 'emptyNote', 'On time for every reported shift.'));
       else {
         const ul = el('ul');
         issues.slice().reverse().forEach(x => {
           const li = el('li');
-          li.append(el('span', 'repPill ' + (x.status === 'excused' ? 'present' : x.status), x.status === 'late' ? 'Late' + (x.minutes ? ' ' + x.minutes + ' min' : '') : x.status === 'absent' ? 'No-show' : 'Excused'),
+          li.append(el('span', 'repPill ' + (x.status === 'excused' ? 'present' : x.status), x.status === 'late' ? 'Late' + (x.minutes ? ' ' + x.minutes + ' min' : '') : x.status === 'absent' ? 'No-show' : x.status === 'calledoff' ? 'Called off' : 'Excused'),
             document.createTextNode(' ' + longDate(x.date) + ' · ' + x.shift));
           if (x.status === 'excused') li.append(el('span', 'hint', ' (approved time off)'));
-          if (x.note) li.append(el('span', 'attNote', ' — ' + x.note));
+          if (x.note) li.append(el('span', 'attNote', (x.status === 'calledoff' ? ' — Reason: ' : ' — ') + x.note));
           ul.append(li);
         });
         td.append(ul);
@@ -1873,7 +1889,7 @@
       tbody.append(tr, detail);
     });
     table.append(thead, tbody);
-    const key = el('p', 'hint attKey', 'Highlighted: 2 or more no-shows, or 3 or more late arrivals, in these dates. On time % leaves out excused shifts.');
+    const key = el('p', 'hint attKey', 'Highlighted: 2 or more no-shows, 3 or more call-offs, or 3 or more late arrivals, in these dates. On time % leaves out excused and called-off shifts.');
     $('attTable').replaceChildren(table, key);
   }
   $('attFrom').onchange = loadAttendance;
@@ -1881,11 +1897,11 @@
   document.querySelectorAll('[data-att-range]').forEach(b => { b.onclick = () => { $('attTo').value = ymd(new Date()); $('attFrom').value = ymd(addDays(new Date(), 1 - +b.dataset.attRange)); loadAttendance(); }; });
   $('attCsv').onclick = () => {
     const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-    const out = [['Name', 'Shifts', 'On time', 'Late', 'Minutes late', 'No-shows', 'Excused'].map(q).join(',')];
-    attRows.forEach(p => out.push([p.name, p.shifts, p.present, p.late, p.minutes, p.absent, p.excused].map(q).join(',')));
+    const out = [['Name', 'Shifts', 'On time', 'Late', 'Minutes late', 'Called off', 'No-shows', 'Excused'].map(q).join(',')];
+    attRows.forEach(p => out.push([p.name, p.shifts, p.present, p.late, p.minutes, p.calledoff, p.absent, p.excused].map(q).join(',')));
     out.push('');
     out.push(['Name', 'Date', 'Shift', 'What happened', 'Minutes late', 'Note'].map(q).join(','));
-    attRows.forEach(p => p.list.filter(x => x.status !== 'present').forEach(x => out.push([p.name, x.date, x.shift, x.status === 'absent' ? 'No-show' : x.status === 'late' ? 'Late' : 'Excused', x.minutes || '', x.note].map(q).join(','))));
+    attRows.forEach(p => p.list.filter(x => x.status !== 'present').forEach(x => out.push([p.name, x.date, x.shift, x.status === 'absent' ? 'No-show' : x.status === 'late' ? 'Late' : x.status === 'calledoff' ? 'Called off' : 'Excused', x.minutes || '', x.note].map(q).join(','))));
     const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out.join('\r\n')], { type: 'text/csv' }));
     a.download = 'ACE attendance ' + $('attFrom').value + ' to ' + $('attTo').value + '.csv';
     document.body.append(a); a.click(); a.remove();
@@ -1893,8 +1909,8 @@
 
   $('hrsCsv').onclick = () => {
     const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-    const lines = [['Name', 'Scheduled hours', 'Hours worked', 'On time', 'Late', 'No-show'].map(q).join(',')];
-    hrsRows.forEach(p => lines.push([p.name, fmtHours(p.scheduled), fmtHours(p.worked), p.present, p.late, p.absent].map(q).join(',')));
+    const lines = [['Name', 'Scheduled hours', 'Hours worked', 'On time', 'Late', 'Called off', 'No-show'].map(q).join(',')];
+    hrsRows.forEach(p => lines.push([p.name, fmtHours(p.scheduled), fmtHours(p.worked), p.present, p.late, p.calledoff, p.absent].map(q).join(',')));
     const a = el('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
     a.download = 'ACE hours week of ' + $('hrsWeek').value + '.csv';
     document.body.append(a); a.click(); a.remove();
