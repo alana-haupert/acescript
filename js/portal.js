@@ -272,13 +272,20 @@
       const when = c => c.start || c.end || '';
       drafts.campaigns.campaigns = drafts.campaigns.campaigns.map((c, i) => [c, i]).sort(([a, i], [b, j]) => (!when(a) - !when(b)) || when(a).localeCompare(when(b)) || (a.end || '').localeCompare(b.end || '') || i - j).map(([c]) => c);
     }
+    const before = key === 'campaigns' ? (data('campaigns')?.campaigns || []) : [];
     const stamp = new Date().toISOString();
     const { data: saved, error } = await db.from('ace_content').upsert({ key, data: drafts[key], updated_at: stamp }).select('updated_at').maybeSingle();
     if (error) { pubStatus(key, 'Could not publish: ' + error.message); return; }
     store[key] = { data: clone(drafts[key]), at: saved?.updated_at || stamp };
     dirtyKeys.delete(key);
     renderAll();
-    pubStatus(key, 'Published for everyone.');
+    let extra = '';
+    if (key === 'campaigns' && window.aceSyncScriptCampaigns) {   // each campaign also gets a call-script campaign
+      const now = drafts.campaigns.campaigns, names = now.map(c => (c.name || '').trim()).filter(Boolean);
+      const renames = now.map(c => [(before.find(o => o.id === c.id)?.name || '').trim(), (c.name || '').trim()]).filter(([f, t]) => f && t && f !== t);
+      try { extra = await window.aceSyncScriptCampaigns(names, renames); } catch (err) { extra = ' Call scripts were not updated: ' + err.message; }
+    }
+    pubStatus(key, 'Published for everyone.' + extra);
   }
 
   function discard(key) {

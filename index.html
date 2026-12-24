@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226w">
+<link rel="stylesheet" href="css/style.css?v=20261226x">
 </head>
 <body>
 <header>
@@ -384,16 +384,13 @@
     </div>
 
     <details class="card seMore" id="scriptMore">
-      <summary><strong>Campaigns, first asks, uploads &amp; backup</strong></summary>
+      <summary><strong>First asks &amp; backup</strong></summary>
+      <p class="hint seSmall">Campaigns come from <a href="#supervisor/campaigns">Campaign information</a>: adding (or renaming) a campaign there and publishing adds it here too.</p>
       <div class="btnRow">
         <button class="control" id="addask" type="button">+ New first ask</button>
-        <button class="control" id="addcampaign" type="button">+ New campaign</button>
         <button class="control" id="export" type="button">Download backup</button>
         <button class="control danger" id="resetAll" type="button">Restore the built-in script…</button>
       </div>
-      <label for="upload">Upload scripts</label>
-      <p class="hint seSmall">.docx or .txt files become first asks in the selected campaign. A .json backup restores campaigns.</p>
-      <input type="file" id="upload" accept=".docx,.txt,.json" multiple>
     </details>
 
     <div class="secPanel" id="tabSched" hidden>
@@ -639,13 +636,12 @@
 
 <div class="footer">Based on the supplied USU LYBUNT/SYBUNT script. Supervisors must review and approve first asks before publishing. This is a standalone training/calling aid, not a donor database or payment processor.</div>
 
-<script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226w"></script>
-<script src="js/script-default.js?v=20261226w"></script>
-<script src="js/app.js?v=20261226w"></script>
-<script src="js/planned-giving-default.js?v=20261226w"></script>
-<script src="js/portal.js?v=20261226w"></script>
-<script src="js/game.js?v=20261226w"></script>
+<script src="js/config.js?v=20261226x"></script>
+<script src="js/script-default.js?v=20261226x"></script>
+<script src="js/app.js?v=20261226x"></script>
+<script src="js/planned-giving-default.js?v=20261226x"></script>
+<script src="js/portal.js?v=20261226x"></script>
+<script src="js/game.js?v=20261226x"></script>
 </body>
 </html>

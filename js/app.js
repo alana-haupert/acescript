@@ -1,6 +1,6 @@
 'use strict';
 // USU ACE interactive calling guide.
-// Depends on: js/config.js (window.ACE_CONFIG), js/script-default.js (const N), vendor/supabase.js, vendor/mammoth.browser.min.js
+// Depends on: js/config.js (window.ACE_CONFIG), js/script-default.js (const N), vendor/supabase.js
 
 const $ = id => document.getElementById(id);
 const CFG = window.ACE_CONFIG || {};
@@ -156,7 +156,7 @@ function render() {
   if (current === 'ask') {
     const a = selected();
     $('title').textContent = a?.name || 'Select a first ask';
-    content = a?.text?.trim() || 'This first ask has not been added yet. Ask your supervisor to upload or paste the approved wording under Supervisor tools.';
+    content = a?.text?.trim() || 'This first ask has not been added yet. Ask your supervisor to add the approved wording under Supervisor tools.';
     if (!a?.text?.trim()) $('hint').textContent = 'Placeholder only — do not use as a donor-facing script.';
   }
   if (current === 'gift') $('hint').textContent = 'Record the commitment in the approved USU calling system. Do not enter payment details here.';
@@ -545,20 +545,7 @@ $('addask').onclick = () => {
   status('New first ask added to your draft. Give it a name and wording, then click Publish this step.');
 };
 
-/* ---------- Tab: Import & campaigns ---------- */
-$('addcampaign').onclick = async () => {
-  if (!requireSupervisor()) return;
-  let name = prompt('New campaign name:');
-  if (!name?.trim()) return;
-  name = name.trim();
-  if (campaigns[name]) { status('That campaign already exists.'); return; }
-  campaigns[name] = [{ id: 'ask' + Date.now(), name: 'First Ask 1', text: '' }];
-  campaign = name;
-  markDirty();
-  await persist('Campaign "' + name + '" added.');
-  options(); go('intro', '');
-};
-
+/* ---------- Backup download ---------- */
 function download(name, content, type) {
   const a = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type }));
   a.href = url; a.download = name; a.click();
@@ -581,46 +568,40 @@ function addAsk(name, text) {
   askId = ask.id;
 }
 
-function importBundle(obj) {
-  if (obj.format === 'usu-ace-campaigns-v1' && isObj(obj.campaigns)) {
-    for (const [name, arr] of Object.entries(obj.campaigns)) {
-      if (!Array.isArray(arr)) continue;
-      const target = campaigns[name] || [];
-      for (const a of arr) {
-        if (typeof a?.name !== 'string' || typeof a?.text !== 'string') continue;
-        const ask = { id: newId(), name: a.name, text: a.text, responses: isObj(a.responses) ? a.responses : {} };
-        if (isObj(a.flow) && isObj(a.flow.nodes) && !brokenLinks({ ...N, ...a.flow.nodes }).length) ask.flow = a.flow;
-        target.push(ask);
-      }
-      if (target.length) campaigns[name] = target;
+/* ---------- Campaigns come from Campaign information ---------- */
+// js/portal.js calls this after Campaign information is published: each campaign there gets a
+// call-script campaign of the same name (with an empty first ask), and renamed campaigns keep
+// their scripts. Script campaigns are never deleted here, so no wording is lost.
+window.aceSyncScriptCampaigns = async (names, renames = []) => {
+  if (!db || !supervisor) return '';
+  const { data: live, error } = await db.from('campaign_library').select('campaigns,updated_at').eq('id', 1).maybeSingle();
+  if (error) return ' Call scripts were not updated: ' + error.message;
+  const hasLive = isObj(live?.campaigns) && Object.keys(live.campaigns).length;
+  const lib = hasLive ? clone(live.campaigns) : clone(campaigns);
+  const added = [], renamed = [], fresh = {};
+  const apply = obj => {
+    let out = obj;
+    for (const [from, to] of renames) {
+      if (!out[from] || out[to]) continue;
+      out = Object.fromEntries(Object.entries(out).map(([k, v]) => [k === from ? to : k, v]));
     }
-  } else if (Array.isArray(obj.firstAsks)) {
-    for (const a of obj.firstAsks) if (a?.name && a?.text) addAsk(String(a.name), String(a.text));
-  } else throw Error('Unsupported JSON format');
-}
-
-$('upload').onchange = async e => {
-  const files = [...e.target.files];
-  if (!files.length) return;
-  if (!requireSupervisor()) { e.target.value = ''; return; }
-  const errors = [];
-  for (const f of files) {
-    try {
-      const ext = f.name.split('.').pop().toLowerCase();
-      if (ext === 'json') importBundle(JSON.parse(await f.text()));
-      else if (ext === 'txt') addAsk(f.name, await f.text());
-      else if (ext === 'docx') {
-        if (!window.mammoth) throw Error('Word reader failed to load. Reload the page or upload .txt.');
-        const result = await mammoth.extractRawText({ arrayBuffer: await f.arrayBuffer() });
-        addAsk(f.name, result.value);
-      } else throw Error('Unsupported file type');
-    } catch (err) { errors.push(f.name + ': ' + err.message); }
-  }
-  e.target.value = '';
-  const ok = files.length - errors.length;
-  if (ok) { markDirty(); await persist(); }
-  options(); render();
-  status(ok + ' file(s) imported. ' + (errors.length ? 'Errors: ' + errors.join('; ') : 'Review wording before use.') + (dirty ? ' (Not yet published — see message above.)' : ''));
+    for (const n of names) if (!out[n]) out[n] = clone(fresh[n] ||= [{ id: newId(), name: 'First Ask 1', text: '' }]);
+    return out;
+  };
+  for (const [from, to] of renames) if (lib[from] && !lib[to]) renamed.push(to);
+  for (const n of names) if (!lib[n] && !renamed.includes(n)) added.push(n);
+  if (!added.length && !renamed.length) return '';
+  const next = apply(lib);
+  const inSync = !hasLive || sameTime(live.updated_at, publishedAt);
+  const stamp = new Date().toISOString();
+  const { data: saved, error: upErr } = await db.from('campaign_library').upsert({ id: 1, campaigns: next, updated_at: stamp }).select('updated_at').maybeSingle();
+  if (upErr) return ' Call scripts were not updated: ' + upErr.message;
+  const at = saved?.updated_at || stamp;
+  const ren = renames.find(([from]) => from === campaign);
+  if (ren && renamed.includes(ren[1])) campaign = ren[1];
+  if (inSync && !dirty) applyShared({ campaigns: next, updated_at: at });
+  else if (inSync) { campaigns = apply(campaigns); publishedAt = at; options(); render(); }   // keep the script draft, add the campaigns to it
+  return ' ' + [added.length ? 'Added to Call scripts: ' + added.join(', ') + '.' : '', renamed.length ? 'Renamed in Call scripts: ' + renamed.join(', ') + '.' : ''].filter(Boolean).join(' ');
 };
 
 /* ---------- Routing & startup ---------- */
