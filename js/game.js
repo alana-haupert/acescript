@@ -837,13 +837,21 @@
     drawTree(x + 40, 0); drawTree(x + 440, 1);
     R(x + 300, base - 14, 66, 16, '#d8ccb0'); text('THE QUAD', x + 333, base - 3, '900 8px system-ui, sans-serif', '#5b4a36');
   }
-  function drawHorse(hx, base, c, mane) {
-    ellipse(hx, base - 20, 15, 8, c);
-    R(hx - 11, base - 16, 3, 16, c); R(hx - 5, base - 16, 3, 16, c); R(hx + 5, base - 16, 3, 16, c); R(hx + 10, base - 16, 3, 16, c);
-    poly([[hx + 10, base - 24], [hx + 18, base - 38], [hx + 24, base - 36], [hx + 16, base - 20]], c);
-    ellipse(hx + 23, base - 35, 6, 4, c); R(hx + 17, base - 42, 2, 5, c);
-    poly([[hx + 12, base - 26], [hx + 17, base - 40], [hx + 15, base - 40], [hx + 10, base - 27]], mane);
-    poly([[hx - 15, base - 22], [hx - 21, base - 10], [hx - 17, base - 10], [hx - 13, base - 20]], mane);
+  function drawHorse(hx, base, c, mane) {   // a horse facing right: arched neck, long head, mane, tail
+    const far = shade(c, -0.22), hoof = '#2b2119', dark = shade(c, -0.35), g = base;
+    base -= 4;   // longer legs
+    R(hx - 13, g - 23, 4, 21, far); R(hx + 7, g - 23, 4, 21, far);                     // far legs
+    R(hx - 13, g - 3, 4, 3, hoof); R(hx + 7, g - 3, 4, 3, hoof);
+    poly([[hx - 18, base - 30], [hx - 25, base - 21], [hx - 25, base - 9], [hx - 21, base - 11], [hx - 20, base - 21], [hx - 15, base - 27]], mane);   // tail
+    ellipse(hx - 10, base - 25, 9, 8.5, c); ellipse(hx + 9, base - 25, 9, 8.5, c); R(hx - 10, base - 33, 19, 16, c);   // rump, chest, belly
+    poly([[hx + 6, base - 30], [hx + 13, base - 45], [hx + 20, base - 48], [hx + 21, base - 38], [hx + 17, base - 22]], c);   // neck
+    poly([[hx + 15, base - 47], [hx + 21, base - 51], [hx + 32, base - 39], [hx + 31, base - 34], [hx + 26, base - 33], [hx + 18, base - 41]], c);   // head
+    ellipse(hx + 29, base - 35, 3.5, 3, dark); R(hx + 30, base - 37, 1.5, 1.5, hoof);         // muzzle and nostril
+    poly([[hx + 16, base - 48], [hx + 17, base - 55], [hx + 20, base - 49]], c);              // ear
+    R(hx + 21, base - 45, 2, 2, hoof);                                                         // eye
+    poly([[hx + 5, base - 31], [hx + 13, base - 47], [hx + 18, base - 50], [hx + 16, base - 46], [hx + 10, base - 32]], mane);   // mane
+    R(hx - 9, g - 23, 4, 21, c); R(hx + 11, g - 23, 4, 21, c);                          // near legs
+    R(hx - 9, g - 3, 4, 3, hoof); R(hx + 11, g - 3, 4, 3, hoof);
   }
   function drawFence(x, w, base) {
     R(x, base - 16, w, 3, '#f4efe6'); R(x, base - 8, w, 3, '#f4efe6');
