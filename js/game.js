@@ -8,13 +8,13 @@
   const BEST_KEY = 'aceGameBest', LOOK_KEY = 'aceGameLook';
   const TRIES_KEY = 'aceGameTries', TRIES_PER_DAY = 3;
   const LEVEL_KEY = 'aceGameLevel';
-  const BOSS_FIRST = 1000, BOSS_EVERY = 600, BOSS_BONUS = 100;
+
 
   let overlay, canvas, ctx, raf = 0, running = false, over = false, started = false, panelOpen = false;
   let t = 0, speed = 0, dist = 0, bonus = 0, best = +(localStorage.getItem(BEST_KEY) || 0);
   let player, obstacles, spawnIn, clouds, trees, buildings, last = 0, nextBuilding = 0;
   let ending = null, level = 1, approaching = false;   // Level 1's ending scene, once Thistle has been outrun
-  let boss = null, warning = 0, nextBossAt = BOSS_FIRST, flash = '', flashFor = 0;
+  let flash = '', flashFor = 0;
 
   /* ---------- Drawing helpers ---------- */
   const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
@@ -345,7 +345,7 @@
     poly([[x + 3, y + 6], [x - 3, y + 9], [x + 2, y + 11]], GOLD);                                // beak
     R(x + 5, y + 6, 2, 2, '#111');                                                                // eye
   } };
-  // The boss: Thistle, USU's Highland steer mascot, drawn from the official art: a shaggy cream coat,
+  // Thistle, USU's Highland steer mascot, who waits at the end of Level 1, drawn from the official art: a shaggy cream coat,
   // tan horns curving up, bangs over the eyes, a tan nose, and a navy lower body and legs.
   const CREAM = '#f3eee8', CREAM_D = '#d8cec3', HORN = '#d8c9ae', NOSE = '#d4bfa5';
   const shagPts = (cx, cy, rx, ry, n, amp) => {
@@ -358,7 +358,7 @@
   };
   const tracePts = pts => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); };
   const strands = (lines, c) => { ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.beginPath(); lines.forEach(([a, b, c2, d]) => { ctx.moveTo(a, b); ctx.lineTo(c2, d); }); ctx.stroke(); };
-  const THISTLE = { name: 'Thistle', w: 90, h: 66, boss: true, draw(x, y, f) {
+  const THISTLE = { name: 'Thistle', w: 90, h: 66, draw(x, y, f) {
     const lf = f ? 3 : -3;
     // legs (navy, shaggy) with dark hooves
     [[22 + lf], [33 - lf], [58 + lf], [69 - lf]].forEach(([lx]) => {
@@ -395,7 +395,7 @@
   /* ---------- Levels ---------- */
   const MAX_LEVEL = 3;
   const LEVELS = {
-    1: { goal: BOSS_FIRST, goalLabel: 'Thistle', start: 5, max: 9, ramp: 1600, gap: 80, gapRand: 70, birds: 0.18, birdsAfter: 500, intro: 'Your shift starts at the ACE call center!', tip: 'Outrun Thistle to finish Level 1!' },
+    1: { goal: 1000, goalLabel: 'Thistle', start: 5, max: 9, ramp: 1600, gap: 80, gapRand: 70, birds: 0.18, birdsAfter: 500, intro: 'Your shift starts at the ACE call center!', tip: 'Run across campus to find Thistle!' },
     2: { goal: 1200, goalLabel: 'Alumni Center', start: 6.5, max: 11, ramp: 1300, gap: 66, gapRand: 55, birds: 0.28, birdsAfter: 0, intro: 'Level 2: Find Jonathan Young!', tip: 'Run to the Alumni Center to find Jonathan Young!' },
     3: { goal: 1400, goalLabel: 'I.T. guys', start: 7, max: 12, ramp: 1200, gap: 68, gapRand: 55, birds: 0.3, birdsAfter: 0, intro: 'Level 3: Find the I.T. guys!', tip: 'Find the I.T. guys, Alejandro and Tyler!' }
   };
@@ -419,7 +419,7 @@
   /* ---------- Game state ---------- */
   function reset() {
     speed = LEVELS[level].start; dist = 0; bonus = 0; t = 0; over = false; ending = null; approaching = false;
-    boss = null; warning = 0; nextBossAt = BOSS_FIRST; flash = ''; flashFor = 0;
+    flash = ''; flashFor = 0;
     player = { x: 300, y: GROUND - 52, vy: 0, duck: false, onGround: true };
     obstacles = []; spawnIn = 110;
     clouds = [0, 1, 2, 3, 4].map(i => ({ x: i * 210 + 40, y: 18 + (i % 3) * 16, s: 0.7 + (i % 2) * 0.4 }));
@@ -628,20 +628,11 @@
     player.y += player.vy;
     if (player.y >= GROUND - h) { player.y = GROUND - h; player.vy = 0; player.onGround = true; }
     if (!ending) {
-    // boss: a warning first, then Thistle charges once the sidewalk is clear
-    if (level === 1 && !boss && !warning && score() >= nextBossAt) warning = 110;
-    if (level > 1 && score() >= LEVELS[level].goal) approaching = true;   // stop sending obstacles; the end of the level is next
-    if (warning > 0) { warning--; if (warning === 0) { boss = { kind: THISTLE, x: W + 30, y: GROUND - THISTLE.h, passed: false }; nextBossAt += BOSS_EVERY; } }
-    else if (!boss && !approaching && --spawnIn <= 0) spawn();
+    if (score() >= LEVELS[level].goal) approaching = true;   // stop sending obstacles; the end of the level is next
+    if (!approaching && --spawnIn <= 0) spawn();
     obstacles.forEach(o => { o.x -= speed; });
     obstacles = obstacles.filter(o => o.x > -80);
     if (approaching && !obstacles.length) startEnding();
-    if (boss) {
-      boss.x -= speed * 1.3 + 1.5;
-      boss.hop = -Math.abs(Math.sin(t / 7)) * 8;
-      if (!boss.passed && boss.x + THISTLE.w < player.x) { boss.passed = true; bonus += BOSS_BONUS; flash = 'You outran Thistle! +' + BOSS_BONUS; flashFor = 100; }
-      if (boss.x < -120) { boss = null; startEnding(); }
-    }
     }
     clouds.forEach(c => { c.x -= speed * 0.06; if (c.x < -90) c.x += W + 180; });
     trees.forEach(tr => { tr.x -= speed * 0.3; if (tr.x < -60) { tr.x += 9 * 120; tr.kind = Math.floor(Math.random() * 3); } });
@@ -654,7 +645,6 @@
     // collisions, with boxes trimmed a little so it feels fair
     const ducking = player.duck && player.onGround, pw = ducking ? 40 : 24, px = player.x + (ducking ? 2 : 4);
     for (const o of obstacles) if (hits(px, player.y, pw, h, o, o.y)) { lose(o.kind.name); return; }
-    if (boss && hits(px, player.y, pw, h, boss, boss.y + (boss.hop || 0))) lose(THISTLE.name);
   }
 
   // Obstacles get a navy outline plus a light halo (the style of USU's mascot art) so they stand out.
@@ -702,7 +692,6 @@
     const stripe = -(dist) % 80; for (let k = -1; k < 13; k++) R(stripe + k * 80, GROUND + 8, 40, H - GROUND - 8, '#76ab5c');
     const f = Math.floor(t / 6) % 2;
     obstacles.forEach(o => drawObstacle(o, o.y, f));
-    if (boss) drawObstacle(boss, boss.y + (boss.hop || 0), Math.floor(t / 4) % 2);
     if (ending) drawEnding();
     const ducking = player.duck && player.onGround;
     drawCallerCached(player.x, player.y, ducking, player.onGround && started && !over && !(ending && speed < 0.5) ? f : 0, !player.onGround);
@@ -713,9 +702,6 @@
       text(LEVELS[level].goalLabel, 238, 24, '800 12px system-ui, sans-serif', NAVY, 'left');
     }
     text('Best ' + String(best).padStart(5, '0') + '    Score ' + String(score()).padStart(5, '0'), W - 14, 24, '800 15px system-ui, sans-serif', NAVY, 'right');
-    if (warning > 0 && Math.floor(warning / 10) % 2 === 0) {
-      R(W / 2 - 190, 40, 380, 40, '#a3362b'); text('⚠ BOSS: Thistle is charging! Jump!', W / 2, 66, '900 17px system-ui, sans-serif', '#fff');
-    }
     if (flashFor > 0) { R(W / 2 - 150, 40, 300, 36, '#1d6b3e'); text(flash, W / 2, 64, '900 17px system-ui, sans-serif', '#fff'); }
     if (!started) {
       R(W / 2 - 10, 34, 420, 62, '#ffffffe6');
