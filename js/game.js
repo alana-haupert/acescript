@@ -17,7 +17,7 @@
   const COIN_VALUE = 10;
   let ending = null, level = 1, approaching = false;   // the end-of-level scene, once the level's goal is reached
   let shake = null, shakeDone = false, leaves = [];      // Level 4's mid-level tree shake
-  let gag = null, gagDone = false;                       // Level 5 on: Alejandro and Tyler shaking a tree in the background
+  let gag = null, gagDone = false;                       // Level 5: Alejandro and Tyler shaking a tree in the background
   let flash = '', flashFor = 0;
 
   /* ---------- Drawing helpers ---------- */
@@ -405,14 +405,15 @@
     // Level 4: you, Alejandro and Tyler run back together and jump together, so the group is harder to get over things
     4: { goal: 1300, goalLabel: 'Alumni Center', start: 6.5, max: 11, ramp: 1300, gap: 82, gapRand: 55, birds: 0.22, birdsAfter: 0, highBirds: true, group: true, intro: 'Level 4: Back to the Alumni Center!', tip: 'Take Alejandro and Tyler back to Jonathan. All three of you jump together!' },
     5: { goal: 1400, goalLabel: 'Call center', start: 7, max: 11.5, ramp: 1200, gap: 70, gapRand: 55, birds: 0.28, birdsAfter: 0, bgGag: true, intro: 'Level 5: Find Alana at the call center!', tip: 'Head back to the ACE call center to find Alana!' },
+    // (No tree-shaking I.T. guys in the background after Level 5.)
     // Level 6: Levi keeps popping up in the background, flashing his camera, but you never catch him
-    6: { goal: 1400, goalLabel: 'Laub stadium', start: 7, max: 11.5, ramp: 1200, gap: 70, gapRand: 55, birds: 0.26, birdsAfter: 0, bgGag: true, levi: true, intro: 'Level 6: Find Levi the photographer!', tip: 'Levi keeps popping up in the background with his camera. Can you catch up to him?' },
+    6: { goal: 1400, goalLabel: 'Laub stadium', start: 7, max: 11.5, ramp: 1200, gap: 70, gapRand: 55, birds: 0.26, birdsAfter: 0, levi: true, intro: 'Level 6: Find Levi the photographer!', tip: 'Levi keeps popping up in the background with his camera. Can you catch up to him?' },
     // Level 7: a steep climb past the apartments, then campus and the Quad
-    7: { goal: 1500, goalLabel: 'The Quad', start: 6.5, max: 11, ramp: 1300, gap: 72, gapRand: 55, birds: 0.24, birdsAfter: 0, bgGag: true, hill: true, intro: 'Level 7: Up the hill to the Quad!', tip: 'It’s a steep climb past the apartments. Keep going to the Quad!' },
+    7: { goal: 1500, goalLabel: 'The Quad', start: 6.5, max: 11, ramp: 1300, gap: 72, gapRand: 55, birds: 0.24, birdsAfter: 0, hill: true, intro: 'Level 7: Up the hill to the Quad!', tip: 'It’s a steep climb past the apartments. Keep going to the Quad!' },
     // Level 8: you and Levi drive out to Wellsville; the car jumps over things in the road
-    8: { goal: 1500, goalLabel: 'Thistle’s stable', start: 7.5, max: 12, ramp: 1200, gap: 64, gapRand: 50, birds: 0, birdsAfter: 0, bgGag: true, car: true, cycle: ['pasture', 'wsign', 'barn', 'pasture'], intro: 'Level 8: Road trip to Wellsville!', tip: 'You and Levi drive out to Thistle’s stable. Jump the car over things in the road!' },
+    8: { goal: 1500, goalLabel: 'Thistle’s stable', start: 7.5, max: 12, ramp: 1200, gap: 64, gapRand: 50, birds: 0, birdsAfter: 0, car: true, cycle: ['pasture', 'wsign', 'barn', 'pasture'], intro: 'Level 8: Road trip to Wellsville!', tip: 'You and Levi drive out to Thistle’s stable. Jump the car over things in the road!' },
     // Level 9: opens with the photo shoot, then you run back to the call center for your shift
-    9: { goal: 1300, goalLabel: 'Call center', start: 7, max: 12, ramp: 1200, gap: 66, gapRand: 55, birds: 0.3, birdsAfter: 0, bgGag: true, intro: 'Level 9: Photo day, then back to work!', tip: 'Your shift is starting soon. Run back to the ACE call center!' }
+    9: { goal: 1300, goalLabel: 'Call center', start: 7, max: 12, ramp: 1200, gap: 66, gapRand: 55, birds: 0.3, birdsAfter: 0, intro: 'Level 9: Photo day, then back to work!', tip: 'Your shift is starting soon. Run back to the ACE call center!' }
   };
   // Supervisors release new levels to callers and leads (once a month); supervisors can always play every level.
   let released = 3, allOpen = false;
