@@ -988,15 +988,27 @@
     });
     return dst;
   }
+  // Text saved by an earlier version could hold escape codes such as &amp; or &nbsp; as plain text,
+  // sometimes doubled (&amp;amp;). Turn them back into the characters they stand for.
+  const ENT_RE = /&(amp|nbsp|lt|gt|quot|#39|#x27|apos);/;
+  function unescapePlain(v) {
+    let s = String(v || '');
+    for (let i = 0; i < 5 && ENT_RE.test(s); i++) s = s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&(#39|#x27|apos);/g, "'").replace(/&amp;/g, '&');
+    return s;
+  }
   function richNode(value, cls, asList) {
     const box = el('div', 'rich ' + (cls || ''));
     if (isRich(value)) richClean(new DOMParser().parseFromString(value, 'text/html').body, box);
-    else plainNodes(value, asList, box);
+    else plainNodes(unescapePlain(value), asList, box);
     return box;
   }
+  // Formatted text is saved as cleaned HTML. Text with no formatting at all is saved as plain text,
+  // so characters like & stay as they are instead of becoming &amp;.
   function richSerialize(node) {
     const tmp = richClean(node, document.createElement('div'));
-    return tmp.textContent.trim() ? tmp.innerHTML : '';
+    if (!tmp.textContent.trim()) return '';
+    if (!tmp.querySelector('*')) return tmp.textContent.replace(/\u00a0/g, ' ').trim();
+    return tmp.innerHTML;
   }
   // An editing box with a toolbar. onInput receives the cleaned HTML ('' when empty).
   function richField(label, value, onInput, opts = {}) {
