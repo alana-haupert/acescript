@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226x">
+<link rel="stylesheet" href="css/style.css?v=20261226y">
 </head>
 <body>
 <header>
@@ -343,8 +343,25 @@
     <div class="card pickRow">
       <div><label for="adminCampaign">Campaign you are editing</label><select id="adminCampaign"></select></div>
       <div><label for="adminAsk">First ask</label><select id="adminAsk"></select></div>
+      <div class="asRow"><button class="control primary" id="addScript" type="button">+ Add a script</button><span class="hint seSmall">Paste a new first ask into a campaign (or a new campaign) in one step.</span></div>
       <p id="status" role="status"></p>
     </div>
+    <dialog class="flagDlg addScriptDlg" id="addScriptDlg" aria-labelledby="asTitle">
+      <h2 id="asTitle">Add a script</h2>
+      <p class="hint seSmall">Paste the approved first ask. The rest of the call (opening, objections, closing) uses the campaign's usual steps, which you can change later.</p>
+      <label for="asCampaign">Campaign</label>
+      <select id="asCampaign"></select>
+      <div id="asNewWrap" hidden><label for="asNewName">New campaign name</label><input id="asNewName" placeholder="e.g., Giving Tuesday"></div>
+      <label for="asName">Script name (what callers pick)</label>
+      <input id="asName" placeholder="e.g., Huntsman School">
+      <label for="asText">First ask wording</label>
+      <textarea id="asText" rows="10" placeholder="Paste the exact approved wording here"></textarea>
+      <div class="btnRow">
+        <button class="control primary" id="asSave" type="button">Publish script</button>
+        <button class="control" id="asCancel" type="button">Cancel</button>
+      </div>
+      <p class="seStatus" id="asStatus" role="status"></p>
+    </dialog>
 
     <div class="card scriptEd" id="scriptEd">
       <h2>Call script</h2>
@@ -637,11 +654,11 @@
 <div class="footer">Based on the supplied USU LYBUNT/SYBUNT script. Supervisors must review and approve first asks before publishing. This is a standalone training/calling aid, not a donor database or payment processor.</div>
 
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226x"></script>
-<script src="js/script-default.js?v=20261226x"></script>
-<script src="js/app.js?v=20261226x"></script>
-<script src="js/planned-giving-default.js?v=20261226x"></script>
-<script src="js/portal.js?v=20261226x"></script>
-<script src="js/game.js?v=20261226x"></script>
+<script src="js/config.js?v=20261226y"></script>
+<script src="js/script-default.js?v=20261226y"></script>
+<script src="js/app.js?v=20261226y"></script>
+<script src="js/planned-giving-default.js?v=20261226y"></script>
+<script src="js/portal.js?v=20261226y"></script>
+<script src="js/game.js?v=20261226y"></script>
 </body>
 </html>

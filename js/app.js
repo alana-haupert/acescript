@@ -545,6 +545,53 @@ $('addask').onclick = () => {
   status('New first ask added to your draft. Give it a name and wording, then click Publish this step.');
 };
 
+/* ---------- Add a script (one dialog: campaign, name, wording, publish) ---------- */
+const AS_NEW = '__new';
+function asOpen() {
+  if (!requireSupervisor() || !seLeave()) return;
+  const names = [...Object.keys(campaigns)];
+  for (const n of (window.aceInfoCampaignNames?.() || [])) if (!names.includes(n)) names.push(n);
+  $('asCampaign').replaceChildren(...names.map(n => new Option(n, n)), new Option('＋ New campaign…', AS_NEW));
+  $('asCampaign').value = campaign;
+  $('asNewWrap').hidden = true; $('asNewName').value = '';
+  $('asName').value = ''; $('asText').value = ''; $('asStatus').textContent = '';
+  $('addScriptDlg').showModal();
+  $('asName').focus();
+}
+$('addScript').onclick = asOpen;
+$('asCancel').onclick = () => $('addScriptDlg').close();
+$('asCampaign').onchange = () => { const nw = $('asCampaign').value === AS_NEW; $('asNewWrap').hidden = !nw; if (nw) $('asNewName').focus(); };
+
+$('asSave').onclick = async () => {
+  const say = t => { $('asStatus').textContent = t; };
+  const isNew = $('asCampaign').value === AS_NEW;
+  const camp = (isNew ? $('asNewName').value : $('asCampaign').value).trim();
+  const name = $('asName').value.trim(), text = $('asText').value;
+  if (!camp) { say('Type a name for the new campaign.'); return; }
+  if (!name) { say('Give the script a name.'); return; }
+  if (!text.trim()) { say('Paste the first ask wording.'); return; }
+  const list = campaigns[camp] || [];
+  if (list.some(a => a.name.trim().toLowerCase() === name.toLowerCase())) { say('"' + name + '" already exists in ' + camp + '. Pick another name, or edit it in the steps below.'); return; }
+  // New scripts reuse the campaign's customized steps; an empty placeholder first ask is replaced.
+  const model = list[0];
+  const ask = { id: newId(), name, text, responses: clone(model?.responses || {}) };
+  if (model?.flow) ask.flow = clone(model.flow);
+  const placeholder = list.length === 1 && !list[0].text.trim() && /^First Ask \d+$/.test(list[0].name);
+  campaigns[camp] = (placeholder ? [] : list).concat(ask);
+  campaign = camp; askId = ask.id; seStep = 'ask';
+  markDirty();
+  $('asSave').disabled = true;
+  const ok = await persist('Script "' + name + '" published in ' + camp + '. Callers can use it now.');
+  $('asSave').disabled = false;
+  if (!ok) { say($('status').textContent); options(); return; }
+  let extra = '';
+  if (window.aceAddInfoCampaign && !(window.aceInfoCampaignNames?.() || []).some(n => n.toLowerCase() === camp.toLowerCase()))
+    extra = (await window.aceAddInfoCampaign(camp)) ? ' Also added to Campaign information.' : ' (Add it to Campaign information too, so callers see its details.)';
+  $('addScriptDlg').close();
+  options(); render();
+  status('Script "' + name + '" published in ' + camp + '. Callers can use it now.' + extra);
+};
+
 /* ---------- Backup download ---------- */
 function download(name, content, type) {
   const a = document.createElement('a'), url = URL.createObjectURL(new Blob([content], { type }));

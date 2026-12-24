@@ -702,3 +702,5 @@ body.dragging .sessionEdit.fitOff .dropZone{border-color:#d0665a;background:#fdf
 .seStatus{margin:10px 0 0;font-size:14px;overflow-wrap:anywhere}.seStatus:empty{display:none}
 .seMore summary{cursor:pointer}.seMore[open] summary{margin-bottom:4px}
 @media(max-width:760px){.seGrid{grid-template-columns:1fr}.seOutline{position:static;border-right:0;padding-right:0;max-height:320px;border-bottom:1px solid #dce4e9;padding-bottom:12px}.admin .edge{grid-template-columns:1fr}.edgeArrow{display:none}}
+.asRow{grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.asRow .hint{margin:0}
+.addScriptDlg{max-width:620px}.addScriptDlg input,.addScriptDlg select{width:100%;border:1px solid #cbd7df;border-radius:8px;padding:10px;font:inherit;box-sizing:border-box;background:white}

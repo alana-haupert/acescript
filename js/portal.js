@@ -288,6 +288,24 @@
     pubStatus(key, 'Published for everyone.' + extra);
   }
 
+  // The Call scripts "Add a script" dialog can start a campaign; it also gets a blank Campaign information entry.
+  window.aceInfoCampaignNames = () => (data('campaigns').campaigns || []).map(c => (c.name || '').trim()).filter(Boolean);
+  window.aceAddInfoCampaign = async name => {
+    if (!supervisor || !db) return false;
+    if (window.aceInfoCampaignNames().some(n => n.toLowerCase() === name.toLowerCase())) return true;
+    const { data: live, error } = await db.from('ace_content').select('updated_at').eq('key', 'campaigns').maybeSingle();
+    if (error || (live && store.campaigns && !sameTime(live.updated_at, store.campaigns.at))) return false;
+    const blank = { id: newId(), name, start: '', end: '', goalDollars: '', goalDonors: '', firstAsk: '', secondAsk: '', overview: '', audience: '', funds: [], links: [] };
+    const next = clone(data('campaigns')); next.campaigns = (next.campaigns || []).concat(blank);
+    const stamp = new Date().toISOString();
+    const { data: saved, error: upErr } = await db.from('ace_content').upsert({ key: 'campaigns', data: next, updated_at: stamp }).select('updated_at').maybeSingle();
+    if (upErr) return false;
+    store.campaigns = { data: normalize('campaigns', next), at: saved?.updated_at || stamp };
+    if (dirtyKeys.has('campaigns')) drafts.campaigns.campaigns.push(clone(blank)); else drafts.campaigns = clone(store.campaigns.data);
+    renderAll();
+    return true;
+  };
+
   function discard(key) {
     if (dirtyKeys.has(key) && !confirm('Discard your unpublished changes?')) return;
     dirtyKeys.delete(key);
