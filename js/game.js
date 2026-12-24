@@ -24,6 +24,23 @@
   };
   const score = () => Math.floor(dist / 10) + bonus;
 
+  /* ---------- Sprite cache: everything is drawn once into a small canvas, then stamped each frame ---------- */
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  function paint(w, h, fn) { const c = mk(w, h), keep = ctx; ctx = c.getContext('2d'); try { fn(); } finally { ctx = keep; } return c; }
+  // Outline a sprite by stamping a tinted silhouette around it (outermost layer first).
+  function outlined(src, layers) {
+    const pad = Math.max(...layers.map(l => l[1])) + 1, out = mk(src.width + pad * 2, src.height + pad * 2), o = out.getContext('2d');
+    layers.forEach(([col, r]) => {
+      const sil = mk(src.width, src.height), g = sil.getContext('2d');
+      g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, sil.width, sil.height);
+      for (let a = 0; a < 16; a++) o.drawImage(sil, pad + Math.round(Math.cos(a * Math.PI / 8) * r), pad + Math.round(Math.sin(a * Math.PI / 8) * r));
+    });
+    o.drawImage(src, pad, pad);
+    return { c: out, pad };
+  }
+  const cache = new Map();
+  const cached = (key, make) => { let v = cache.get(key); if (!v) { v = make(); cache.set(key, v); } return v; };
+
   /* ---------- Character look (players can change it) ---------- */
   const OPTIONS = {
     skin: { label: 'Skin', swatch: true, items: [['#fde3cb', 'Light'], ['#f3cfae', 'Fair'], ['#e0ac83', 'Medium'], ['#c68a5e', 'Tan'], ['#9a6440', 'Brown'], ['#6b4329', 'Deep']] },
@@ -256,23 +273,51 @@
     poly([[x + 3, y + 9], [x + 8, y + 7], [x + 8, y + 12]], '#c9d2da');
     if (f) poly([[x + 11, y + 8], [x + 17, y - 4], [x + 21, y + 8]], '#c9d2da'); else poly([[x + 11, y + 11], [x + 17, y + 20], [x + 21, y + 11]], '#c9d2da');
   } };
-  // The boss: Thistle the cow, bigger than the other obstacles, galloping in from the right.
-  const THISTLE = { name: 'Thistle the cow', w: 78, h: 60, draw(x, y, f) {
-    const legY = y + 44, lf = f ? 2 : -2;
-    [[16 + lf, '#fff'], [26 - lf, '#1f1f1f'], [50 + lf, '#fff'], [60 - lf, '#1f1f1f']].forEach(([lx, c]) => { R(x + lx, legY, 6, 13, c); R(x + lx, legY + 12, 6, 4, '#3b2b20'); });
-    ellipse(x + 64, y + 22, 2, 9, '#1f1f1f', 0.6); ellipse(x + 70, y + 31, 4, 4, '#1f1f1f');        // tail with tuft
-    ellipse(x + 40, y + 32, 30, 17, '#ffffff');                                                     // body
-    ellipse(x + 30, y + 26, 9, 7, '#1f1f1f'); ellipse(x + 52, y + 36, 10, 7, '#1f1f1f'); ellipse(x + 44, y + 21, 6, 4, '#1f1f1f');   // spots
-    ellipse(x + 46, y + 47, 7, 4, '#f4a6b8');                                                       // udder
-    ellipse(x + 13, y + 22, 12, 11, '#ffffff');                                                     // head (facing left, toward you)
-    ellipse(x + 17, y + 17, 5, 5, '#1f1f1f');                                                       // eye patch
-    ellipse(x + 5, y + 28, 8, 6, '#f4a6b8'); R(x + 1, y + 27, 2, 2, '#c25b75'); R(x + 6, y + 27, 2, 2, '#c25b75');   // snout
-    R(x + 10, y + 17, 3, 3, '#111'); R(x + 11, y + 17, 1, 1, '#fff');                                // eye
-    ellipse(x + 22, y + 12, 6, 3, '#ffffff', -0.4); ellipse(x + 23, y + 12, 3, 2, '#f4a6b8', -0.4); // ear
-    R(x + 9, y + 8, 2, 5, '#e8dcc0'); R(x + 16, y + 7, 2, 5, '#e8dcc0');                             // little horns
-    ellipse(x + 13, y + 6, 4, 3, '#7d4fb8'); R(x + 12, y + 8, 2, 3, '#3f9b5b');                     // a thistle flower on her head
-    R(x + 16, y + 30, 12, 3, USU); ellipse(x + 22, y + 36, 3, 3, '#f2c037');                        // collar and bell
-    R(x + 8, y - 12, 44, 11, USU); text('THISTLE', x + 30, y - 3, '900 9px system-ui, sans-serif', '#fff');   // name tag
+  // The boss: Thistle, USU's Highland steer mascot, drawn from the official art: a shaggy cream coat,
+  // tan horns curving up, bangs over the eyes, a tan nose, and a navy lower body and legs.
+  const CREAM = '#f3eee8', CREAM_D = '#d8cec3', HORN = '#d8c9ae', NOSE = '#d4bfa5';
+  const shagPts = (cx, cy, rx, ry, n, amp) => {
+    const pts = [];
+    for (let i = 0; i < n * 2; i++) {
+      const a = i / (n * 2) * Math.PI * 2, k = i % 2 ? 1 : 1 + amp * (Math.sin(a) > -0.2 ? 1 : 0.4);
+      pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]);
+    }
+    return pts;
+  };
+  const tracePts = pts => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); };
+  const strands = (lines, c) => { ctx.strokeStyle = c; ctx.lineWidth = 1.2; ctx.beginPath(); lines.forEach(([a, b, c2, d]) => { ctx.moveTo(a, b); ctx.lineTo(c2, d); }); ctx.stroke(); };
+  const THISTLE = { name: 'Thistle', w: 90, h: 66, boss: true, draw(x, y, f) {
+    const lf = f ? 3 : -3;
+    // legs (navy, shaggy) with dark hooves
+    [[22 + lf], [33 - lf], [58 + lf], [69 - lf]].forEach(([lx]) => {
+      R(x + lx, y + 44, 8, 20, NAVY); R(x + lx - 1, y + 61, 10, 4, '#06121e');
+      poly([[x + lx - 2, y + 50], [x + lx, y + 46], [x + lx + 1, y + 56]], NAVY); poly([[x + lx + 10, y + 50], [x + lx + 8, y + 46], [x + lx + 7, y + 56]], NAVY);
+    });
+    // tail with a shaggy tuft
+    ctx.strokeStyle = CREAM; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + 79, y + 28); ctx.quadraticCurveTo(x + 88, y + 36, x + 85, y + 48); ctx.stroke();
+    tracePts(shagPts(x + 85, y + 52, 3.5, 5, 6, 0.5)); ctx.fillStyle = CREAM; ctx.fill();
+    // body: shaggy cream coat, navy underneath with a ragged edge
+    const body = shagPts(x + 52, y + 33, 30, 17, 20, 0.16);
+    tracePts(body); ctx.fillStyle = CREAM; ctx.fill();
+    ctx.save(); tracePts(body); ctx.clip();
+    const belly = [[x + 18, y + 60]]; for (let i = 0; i <= 14; i++) belly.push([x + 20 + i * 4.4, y + (i % 2 ? 37 : 46) + (i % 3)]); belly.push([x + 86, y + 60]);
+    poly(belly, NAVY); ctx.restore();
+    strands([[x + 48, y + 22, x + 51, y + 30], [x + 62, y + 22, x + 65, y + 30]], CREAM_D);
+    // horns (behind the head), curving out and up
+    poly([[x + 14, y + 22], [x + 4, y + 21], [x - 2, y + 16], [x - 5, y + 2], [x + 1, y + 11], [x + 6, y + 15], [x + 15, y + 15]], HORN);
+    poly([[x + 30, y + 22], [x + 40, y + 21], [x + 46, y + 16], [x + 49, y + 2], [x + 43, y + 11], [x + 38, y + 15], [x + 29, y + 15]], HORN);
+    // head, shaggy beard
+    tracePts(shagPts(x + 22, y + 28, 13, 15, 12, 0.22)); ctx.fillStyle = CREAM; ctx.fill();
+    poly([[x + 12, y + 36], [x + 14, y + 47], [x + 17, y + 42], [x + 20, y + 53], [x + 23, y + 44], [x + 27, y + 50], [x + 29, y + 40], [x + 32, y + 36]], CREAM);
+    // eyes peeking out from under the bangs
+    R(x + 14, y + 27, 4, 2, NAVY); R(x + 26, y + 27, 4, 2, NAVY);
+    poly([[x + 9, y + 17], [x + 35, y + 17], [x + 34, y + 26], [x + 31, y + 23], [x + 28, y + 27], [x + 25, y + 22], [x + 22, y + 28], [x + 19, y + 22], [x + 16, y + 27], [x + 13, y + 23], [x + 10, y + 25]], CREAM);
+    strands([[x + 18, y + 16, x + 19, y + 22], [x + 26, y + 16, x + 25, y + 22]], CREAM_D);
+    // tan nose, nostrils and a friendly smile
+    ellipse(x + 22, y + 35, 7, 5, NOSE); ellipse(x + 19.5, y + 35, 1.4, 2, NAVY); ellipse(x + 24.5, y + 35, 1.4, 2, NAVY);
+    R(x + 18, y + 41, 8, 2, NAVY); R(x + 16, y + 40, 2, 2, NAVY); R(x + 26, y + 40, 2, 2, NAVY);
+    // name tag
+    R(x + 54, y - 9, 46, 11, USU); text('THISTLE', x + 77, y, '900 9px system-ui, sans-serif', '#fff');
   } };
 
   /* ---------- Game state ---------- */
@@ -344,34 +389,44 @@
     if (boss && hits(px, player.y, pw, h, boss, boss.y + (boss.hop || 0))) lose(THISTLE.name);
   }
 
-  // Obstacles get a dark outline, a soft white glow and a shadow so they stand out from the scenery.
-  const POP = 'drop-shadow(0 0 1px #0f2439) drop-shadow(0 0 1px #0f2439) drop-shadow(0 0 4px rgba(255,255,255,.95))';
+  // Obstacles get a navy outline plus a light halo (the style of USU's mascot art) so they stand out.
+  const OUTLINE = [['#eaf5fc', 4], [NAVY, 2]], M = 16;
   function drawObstacle(o, y, f) {
     if (!o.kind.air) ellipse(o.x + o.kind.w / 2, GROUND + 2, o.kind.w / 2 + 2, 4, 'rgba(15,36,57,.28)');
-    ctx.filter = POP; o.kind.draw(o.x, y, f); ctx.filter = 'none';
+    const sp = cached('o:' + o.kind.name + f, () => outlined(paint(o.kind.w + M * 2, o.kind.h + M * 2, () => o.kind.draw(M, M, f)), OUTLINE));
+    ctx.drawImage(sp.c, Math.round(o.x - M - sp.pad), Math.round(y - M - sp.pad));
   }
+  const CM = 20;
+  const lookKey = () => Object.values(look).join('|');
+  function drawCallerCached(x, y, ducking, frame, airborne) {
+    const sp = cached('c:' + lookKey() + ducking + frame + airborne, () => outlined(paint(96, 92, () => drawCaller(CM, CM, ducking, frame, airborne)), [['rgba(15,36,57,.7)', 1]]));
+    ctx.drawImage(sp.c, Math.round(x - CM - sp.pad), Math.round(y - CM - sp.pad));
+  }
+  const BG_PAD = 30;
+  const sky = () => cached('sky', () => paint(W, LAWN_TOP, () => { const g = ctx.createLinearGradient(0, 0, 0, LAWN_TOP); g.addColorStop(0, '#5fb4ea'); g.addColorStop(1, '#cfeaf8'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, LAWN_TOP); }));
+  const mountains = () => cached('mtn', () => paint(600, LAWN_TOP, () => {
+    poly([[0, LAWN_TOP], [110, 70], [170, 104], [260, 56], [360, 112], [450, 78], [600, LAWN_TOP]], '#9db6c9');
+    poly([[96, 82], [110, 70], [126, 84], [116, 88]], '#f4f8fb'); poly([[244, 68], [260, 56], [278, 70], [262, 74]], '#f4f8fb'); poly([[436, 90], [450, 78], [466, 92]], '#f4f8fb');
+  }));
+  const hills = () => cached('hill', () => paint(500, LAWN_TOP, () => poly([[0, LAWN_TOP], [120, 150], [260, 172], [380, 140], [500, LAWN_TOP]], '#8aa585')));
+  const cloud = s => cached('cl' + s, () => paint(90, 40, () => { const cx = 45, cy = 14; ellipse(cx, cy + 8, 26 * s, 9 * s, '#ffffffd9'); ellipse(cx + 18 * s, cy + 3, 18 * s, 10 * s, '#ffffffd9'); ellipse(cx - 16 * s, cy + 6, 14 * s, 7 * s, '#ffffffd9'); }));
+  const treeSp = k => cached('tr' + k, () => paint(60, LAWN_TOP + 10, () => drawTree(10, k)));
+  const bldgSp = type => cached('b:' + type, () => paint(BLDG[type].w + BG_PAD * 2, GROUND + 12, () => BLDG[type].draw(BG_PAD)));
+  const lamp = () => cached('lamp', () => paint(40, 110, () => {
+    const lx = 10, gy = 104;
+    R(lx, gy - 92, 4, 86, '#2f3b45'); R(lx - 6, gy - 98, 16, 8, '#2f3b45'); R(lx - 3, gy - 92, 10, 3, '#fff6c8');
+    R(lx + 4, gy - 82, 14, 22, USU); text('U', lx + 11, gy - 66, '900 12px system-ui, sans-serif', '#fff');
+  }));
 
   function draw() {
-    const g = ctx.createLinearGradient(0, 0, 0, LAWN_TOP); g.addColorStop(0, '#5fb4ea'); g.addColorStop(1, '#cfeaf8');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, LAWN_TOP);
-    clouds.forEach(c => { ellipse(c.x, c.y + 8, 26 * c.s, 9 * c.s, '#ffffffd9'); ellipse(c.x + 18 * c.s, c.y + 3, 18 * c.s, 10 * c.s, '#ffffffd9'); ellipse(c.x - 16 * c.s, c.y + 6, 14 * c.s, 7 * c.s, '#ffffffd9'); });
-    const mo = -(dist * 0.04) % 600;
-    for (let k = -1; k < 3; k++) {
-      const mx = mo + k * 600;
-      poly([[mx, LAWN_TOP], [mx + 110, 70], [mx + 170, 104], [mx + 260, 56], [mx + 360, 112], [mx + 450, 78], [mx + 600, LAWN_TOP]], '#9db6c9');
-      poly([[mx + 96, 82], [mx + 110, 70], [mx + 126, 84], [mx + 116, 88]], '#f4f8fb'); poly([[mx + 244, 68], [mx + 260, 56], [mx + 278, 70], [mx + 262, 74]], '#f4f8fb'); poly([[mx + 436, 90], [mx + 450, 78], [mx + 466, 92]], '#f4f8fb');
-    }
-    const fo = -(dist * 0.12) % 500;
-    for (let k = -1; k < 3; k++) { const fx = fo + k * 500; poly([[fx, LAWN_TOP], [fx + 120, 150], [fx + 260, 172], [fx + 380, 140], [fx + 500, LAWN_TOP]], '#8aa585'); }
+    ctx.drawImage(sky(), 0, 0);
+    clouds.forEach(c => ctx.drawImage(cloud(c.s), Math.round(c.x - 45), Math.round(c.y)));
+    const mo = -(dist * 0.04) % 600; for (let k = -1; k < 3; k++) ctx.drawImage(mountains(), Math.round(mo + k * 600), 0);
+    const fo = -(dist * 0.12) % 500; for (let k = -1; k < 3; k++) ctx.drawImage(hills(), Math.round(fo + k * 500), 0);
     R(0, LAWN_TOP, W, GROUND - LAWN_TOP, '#78ad5e');
-    trees.forEach(tr => drawTree(tr.x, tr.kind));
-    buildings.forEach(b => BLDG[b.type].draw(b.x));
-    const lo = -(dist) % 300;
-    for (let k = -1; k < 4; k++) {
-      const lx = lo + k * 300 + 80;
-      R(lx, GROUND - 92, 4, 86, '#2f3b45'); R(lx - 6, GROUND - 98, 16, 8, '#2f3b45'); R(lx - 3, GROUND - 92, 10, 3, '#fff6c8');
-      R(lx + 4, GROUND - 82, 14, 22, USU); text('U', lx + 11, GROUND - 66, '900 12px system-ui, sans-serif', '#fff');
-    }
+    trees.forEach(tr => ctx.drawImage(treeSp(tr.kind), Math.round(tr.x - 10), 0));
+    buildings.forEach(b => ctx.drawImage(bldgSp(b.type), Math.round(b.x - BG_PAD), 0));
+    const lo = -(dist) % 300; for (let k = -1; k < 4; k++) ctx.drawImage(lamp(), Math.round(lo + k * 300 + 70), GROUND - 104);
     R(0, 0, W, GROUND - 6, 'rgba(255,255,255,.30)');      // soften the scenery so obstacles pop
     R(0, GROUND - 6, W, 14, '#d6d3cc'); R(0, GROUND - 6, W, 2, '#bdb9b0');
     const so = -(dist) % 60; for (let k = -1; k < 17; k++) R(so + k * 60, GROUND - 6, 2, 14, '#bdb9b0');
@@ -381,12 +436,10 @@
     obstacles.forEach(o => drawObstacle(o, o.y, f));
     if (boss) drawObstacle(boss, boss.y + (boss.hop || 0), Math.floor(t / 4) % 2);
     const ducking = player.duck && player.onGround;
-    ctx.filter = 'drop-shadow(0 0 1px rgba(15,36,57,.7))';
-    drawCaller(player.x, player.y, ducking, player.onGround && started && !over ? f : 0, !player.onGround);
-    ctx.filter = 'none';
+    drawCallerCached(player.x, player.y, ducking, player.onGround && started && !over ? f : 0, !player.onGround);
     text('Best ' + String(best).padStart(5, '0') + '    Score ' + String(score()).padStart(5, '0'), W - 14, 24, '800 15px system-ui, sans-serif', NAVY, 'right');
     if (warning > 0 && Math.floor(warning / 10) % 2 === 0) {
-      R(W / 2 - 210, 40, 420, 40, '#a3362b'); text('⚠ BOSS: Thistle the cow is charging! Jump!', W / 2, 66, '900 17px system-ui, sans-serif', '#fff');
+      R(W / 2 - 190, 40, 380, 40, '#a3362b'); text('⚠ BOSS: Thistle is charging! Jump!', W / 2, 66, '900 17px system-ui, sans-serif', '#fff');
     }
     if (flashFor > 0) { R(W / 2 - 150, 40, 300, 36, '#1d6b3e'); text(flash, W / 2, 64, '900 17px system-ui, sans-serif', '#fff'); }
     if (!started) {
@@ -397,10 +450,19 @@
     if (over) { R(W / 2 - 130, 96, 260, 46, '#ffffffe6'); text('CALL DROPPED', W / 2, 128, '900 24px system-ui, sans-serif', '#a3362b'); }
   }
 
+  // Fixed 60-steps-a-second game clock: the game runs at the same speed on any screen, and only
+  // redraws when something moved.
+  const STEP = 1000 / 60;
+  let acc = 0;
   function loop(now) {
     if (!running) return;
-    if (!last || now - last > 1000 / 60 - 2) { last = now; step(); draw(); }
     raf = requestAnimationFrame(loop);
+    if (!last) { last = now; draw(); return; }
+    acc += Math.min(now - last, 250); last = now;
+    let n = 0;
+    while (acc >= STEP && n < 5) { step(); acc -= STEP; n++; }
+    if (acc >= STEP) acc = 0;
+    if (n) draw();
   }
 
   /* ---------- Customize panel ---------- */
@@ -485,8 +547,8 @@
     if (!overlay) build();
     overlay.hidden = false; reset(); started = false;
     if (panelOpen) togglePanel(false);
-    overlay.querySelector('.gameMsg').textContent = 'Jump: Space, ↑ or tap. Duck: ↓. Watch out for Thistle the cow!';
-    running = true; last = 0; raf = requestAnimationFrame(loop);
+    overlay.querySelector('.gameMsg').textContent = 'Jump: Space, ↑ or tap. Duck: ↓. Watch out for Thistle!';
+    running = true; last = 0; acc = 0; raf = requestAnimationFrame(loop);
     overlay.querySelector('.gameClose').focus();
   }
   function close() {

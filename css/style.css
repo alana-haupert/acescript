@@ -513,7 +513,7 @@ header{flex-wrap:wrap;row-gap:10px}
 .gameBox canvas{display:block;width:100%;height:auto;border-radius:10px;image-rendering:pixelated;touch-action:manipulation;cursor:pointer}
 .gameMsg{margin:10px 0 0;font-size:14px;color:var(--muted);text-align:center}
 @media print{.gameOverlay{display:none!important}}
-.gameBox{max-height:calc(100vh - 32px);overflow:auto}
+.gameBox{max-height:calc(100vh - 32px);overflow:auto;contain:layout paint}
 .gameBtns{display:flex;gap:8px;flex-wrap:wrap}
 .gamePanel{display:grid;grid-template-columns:auto 1fr;gap:16px;margin-top:12px;padding:12px;border:1px solid #dce4e9;border-radius:12px;background:#f7fafc}
 .gamePanel[hidden]{display:none}
