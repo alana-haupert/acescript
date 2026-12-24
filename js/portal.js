@@ -25,6 +25,11 @@
       note: 'CallerMax training is renewed at the beginning of each semester, so you’ll complete it again at the start of every new semester.' }
   ];
 
+  const SCHED_REMINDER = 'Want to pick up an extra shift or change shifts? Let your shift lead know first. Each shift can have up to 6 people, including the lead.';
+  const MAX_PER_SHIFT = 6;
+  // People on a shift, counting the lead and each caller once.
+  const shiftSize = s => new Set([s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person.toLowerCase()).filter(Boolean)).size;
+
   const store = {};          // key -> { data, at } as last loaded / published
   const drafts = {};         // key -> supervisor's working copy
   const dirtyKeys = new Set();
@@ -146,7 +151,7 @@
         })); };
       const weeks = {};
       if (isObj(d.weeks)) for (const [k, w] of Object.entries(d.weeks)) if (/^\d{4}-\d{2}-\d{2}$/.test(k) && isObj(w)) weeks[k] = { note: w.note || '', days: normDays(w.days) };
-      return { title: d.title || 'Schedule', note: d.note || '', days: normDays(d.days), weeks };
+      return { title: d.title || 'Schedule', note: d.note || '', reminder: typeof d.reminder === 'string' ? d.reminder : SCHED_REMINDER, days: normDays(d.days), weeks };
     }
     if (key === 'campaigns') {
       return {
@@ -220,6 +225,14 @@
   function validate(key, d) {
     const out = [];
     if (key === 'planned_giving' && d.siteUrl && !/^https:\/\/\S+$/.test(d.siteUrl)) out.push('The website link must start with https://.');
+    if (key === 'schedule') {
+      const check = (days, where) => days.forEach(day => day.sessions.forEach(s => {
+        const n = shiftSize(s);
+        if (n > MAX_PER_SHIFT) out.push(`${day.day} ${s.label || 'shift'} (${where}) has ${n} people; the limit is ${MAX_PER_SHIFT} including the lead.`);
+      }));
+      check(d.days, 'regular schedule');
+      Object.entries(d.weeks).forEach(([k, w]) => check(w.days, 'week of ' + fmtDate(k)));
+    }
     if (key === 'campaigns') d.campaigns.forEach((c, i) => {
       if (!c.name.trim()) out.push(`Campaign ${i + 1} needs a name.`);
       if (c.start && c.end && c.end < c.start) out.push(`${c.name || 'Campaign ' + (i + 1)} ends before it starts.`);
@@ -328,7 +341,9 @@
   function sessionCard(s, who, compact) {
     const card = el('div', 'session');
     const head = el('div', 'sessionHead');
-    head.append(el('span', 'sessionLabel', s.label || 'Shift'), el('span', 'sessionTime', s.time || 'Time not listed'));
+    const label = el('span', 'sessionLabel', s.label || 'Shift');
+    if (shiftSize(s) >= MAX_PER_SHIFT) label.append(el('span', 'fullTag', 'Full'));
+    head.append(label, el('span', 'sessionTime', s.time || 'Time not listed'));
     card.append(head);
     const has = n => who && entry(n).person.toLowerCase() === who.toLowerCase();
     if (s.lead) {
@@ -353,6 +368,9 @@
     $('wkTag').hidden = !sched.custom;
     $('wkThis').disabled = viewWeek === thisWeek;
     $('schedTitle').textContent = sched.title || 'Schedule';
+    const reminder = data('schedule').reminder.trim();
+    $('schedReminder').hidden = !reminder;
+    $('schedReminderText').textContent = reminder;
     $('schedNoteText').textContent = sched.note || '';
     const byPerson = shiftsByPerson(sched);
     const names = [...byPerson.keys()].sort((a, b) => a.localeCompare(b));
@@ -803,17 +821,27 @@
     $('schedNoteLabel').textContent = regular ? 'Note under the title' : 'Note for this week (optional)';
     $('schedTitleIn').value = all.title; $('schedTitleIn').oninput = () => { all.title = $('schedTitleIn').value; dirtyNow(); };
     $('schedNoteIn').value = d.note; $('schedNoteIn').oninput = () => { d.note = $('schedNoteIn').value; dirtyNow(); };
+    $('schedReminderWrap').hidden = !regular;
+    $('schedReminderIn').value = all.reminder; $('schedReminderIn').oninput = () => { all.reminder = $('schedReminderIn').value; dirtyNow(); };
     $('schedDays').replaceChildren(...d.days.map(day => {
       const card = el('div', 'card dayEdit');
       card.append(el('h3', null, day.day));
       day.sessions.forEach((s, i) => {
         const row = el('div', 'sessionEdit');
+        const cap = el('p', 'capNote'); cap.setAttribute('aria-live', 'polite');
+        const showCap = () => {
+          const n = shiftSize(s);
+          cap.textContent = n + ' of ' + MAX_PER_SHIFT + ' people, including the lead' + (n > MAX_PER_SHIFT ? ': too many, remove ' + (n - MAX_PER_SHIFT) + ' before publishing.' : n === MAX_PER_SHIFT ? ' (full).' : '.');
+          cap.classList.toggle('over', n > MAX_PER_SHIFT);
+        };
+        showCap();
         row.append(
           field('Shift name', 'text', s.label, v => { s.label = v; dirtyNow(); }, { placeholder: 'e.g., Afternoon' }),
           field('Time', 'text', s.time, v => { s.time = v; dirtyNow(); }, { placeholder: 'e.g., 3:00 - 5:00pm' }),
-          field('Lead', 'text', s.lead, v => { s.lead = v; dirtyNow(); }, { placeholder: 'Optional' }),
-          field('Callers (one per line)', 'textarea', s.callers.join('\n'), v => { s.callers = lines(v); dirtyNow(); }, { rows: 4, cls: 'wideField' }),
-          smallBtn('✕', 'danger', () => { day.sessions.splice(i, 1); dirtyNow(); renderScheduleEditor(); }, `Remove ${day.day} shift ${i + 1}`)
+          field('Lead', 'text', s.lead, v => { s.lead = v; dirtyNow(); showCap(); }, { placeholder: 'Optional' }),
+          field('Callers (one per line)', 'textarea', s.callers.join('\n'), v => { s.callers = lines(v); dirtyNow(); showCap(); }, { rows: 4, cls: 'wideField' }),
+          smallBtn('✕', 'danger', () => { day.sessions.splice(i, 1); dirtyNow(); renderScheduleEditor(); }, `Remove ${day.day} shift ${i + 1}`),
+          cap
         );
         card.append(row);
       });

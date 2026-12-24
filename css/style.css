@@ -446,3 +446,12 @@ header{flex-wrap:wrap;row-gap:10px}
   body.printSched{background:white}
   #printSheet,#printSheet *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* Schedule reminder and shift size */
+.schedReminder{background:#f2faff;border-color:#b3e2f5;border-left:5px solid var(--gold);padding:14px 20px}
+.schedReminder p{margin:0;font-weight:600;white-space:pre-line}
+.fullTag{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;letter-spacing:.4px;background:#12283c;color:white;border-radius:999px;padding:1px 7px;vertical-align:1px}
+.capNote{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--muted)}
+.capNote.over{color:#a3362b;font-weight:700}
+@media print{.schedReminder{display:none}}
+.admin #schedReminderIn{min-height:0}
