@@ -1305,6 +1305,61 @@
       (() => { const w = el('div', 'avWrap'); w.append(t); return w; })());
   }
 
+  /* ---------- Drag and drop scheduling ---------- */
+  // Drag people from the People bar (or from another shift) onto a shift. Before placing someone, the editor
+  // checks approved time off (planned weeks only), their availability and the shift size, and asks before
+  // going ahead, so a supervisor can always override.
+  let schedDrag = null;
+  const schedExtra = new Set();   // names typed into the People bar this session          // { text, src: { s, role, i } | null } while dragging
+  const samePerson = (a, b) => entry(a).person.toLowerCase() === entry(b).person.toLowerCase();
+  function placeWarnings(text, day, s, date, already) {
+    const person = entry(text).person, out = [];
+    const x = edAvail && edAvail.length ? edAvail.match(person) : null;
+    const off = date && (edOffFor(person, date, s.label) || (x && (edOffFor(x.name, date, s.label) || edOffFor(x.short, date, s.label))));
+    if (off) out.push({ kind: 'off', text: person + ' has approved time off on ' + day.day + ' ' + fmtDate(date) + (off.shift ? ' (' + off.shift + ')' : '') + '.' });
+    if (x && !hasSlot(x, day.day, s)) out.push({ kind: 'unlisted', text: person + ' didn’t list ' + day.day + ' ' + (s.label || 'this shift').toLowerCase() + ' as a time they’re available.' });
+    if (!already && shiftSize(s) >= MAX_PER_SHIFT) out.push({ kind: 'full', text: 'This shift already has ' + MAX_PER_SHIFT + ' people (the most allowed, including the lead).' });
+    return out;
+  }
+  let schedMsgText = '';
+  const schedMsg = t => { schedMsgText = t; const m = $('schedDragMsg'); if (m) m.textContent = t; };
+  // Put someone on a shift as the lead or a caller (moving them if they came from another spot).
+  function placeOnShift(text, day, s, date, role, src) {
+    text = String(text || '').trim(); if (!text) return false;
+    if (src && src.s === s && src.role === role) return false;
+    const already = [s.lead, ...s.callers].filter(Boolean).some(x => samePerson(x, text));
+    const promote = role === 'lead' && already && !(s.lead && samePerson(s.lead, text));   // a caller on this shift becomes its lead
+    if (already && !(src && src.s === s) && !promote) { schedMsg(entry(text).person + ' is already on ' + day.day + ' ' + (s.label || 'this shift') + '.'); return false; }
+    const warns = placeWarnings(text, day, s, date, already);
+    if (warns.length && !confirm(warns.map(w => '⚠ ' + w.text).join('\n') + '\n\nSchedule ' + entry(text).person + ' on ' + day.day + ' ' + (s.label || 'this shift') + ' anyway?')) { schedMsg('Not scheduled.'); return false; }
+    if (src) { if (src.role === 'lead') src.s.lead = ''; else src.s.callers.splice(src.i, 1); }
+    if (role === 'lead') {
+      if (s.lead && !samePerson(s.lead, text)) schedMsg(entry(s.lead).person + ' is no longer the lead on ' + day.day + ' ' + (s.label || 'this shift') + '.');
+      s.callers = s.callers.filter(x => !samePerson(x, text));
+      s.lead = text;
+    } else s.callers.push(text);
+    if (!warns.length) schedMsg(entry(text).person + ' added to ' + day.day + ' ' + (s.label || 'this shift') + (role === 'lead' ? ' as the lead.' : '.'));
+    else schedMsg(entry(text).person + ' added to ' + day.day + ' ' + (s.label || 'this shift') + ' (you overrode a warning).');
+    return true;
+  }
+  // Everyone who can be dragged: people with availability, staff, and names already on this schedule.
+  function schedRoster(d) {
+    const out = new Map();
+    const add = (short, full, info) => { const k = short.toLowerCase(); if (short && !out.has(k)) out.set(k, { short, full: full || short, ...info }); };
+    (edAvail || []).forEach(x => add(x.short, x.name, { avail: x }));
+    const staff = (edAvail && edAvail.staff) || [];
+    const firsts = new Map();
+    staff.forEach(p => { const f = ((p.name || '').trim().split(' ')[0] || '').toLowerCase(); if (f) firsts.set(f, (firsts.get(f) || 0) + 1); });
+    staff.filter(p => p.role !== 'supervisor').forEach(p => {
+      const full = (p.name || '').trim() || (p.email || '').split('@')[0]; const f = full.split(' ')[0];
+      if (![...out.values()].some(v => v.full.toLowerCase() === full.toLowerCase())) add(firsts.get(f.toLowerCase()) === 1 ? f : full, full, { role: p.role });
+    });
+    d.days.forEach(day => day.sessions.forEach(s => [s.lead, ...s.callers].filter(Boolean).forEach(x => {
+      const n = entry(x).person; if (![...out.values()].some(v => v.short.toLowerCase() === n.toLowerCase() || v.full.toLowerCase() === n.toLowerCase())) add(n, n, {});
+    })));
+    return [...out.values()].sort((a, b) => a.short.localeCompare(b.short));
+  }
+
   function renderScheduleEditor() {
     const all = drafts.schedule; if (!all) return;
     const dirtyNow = () => markDirtyKey('schedule');
@@ -1326,12 +1381,53 @@
     $('schedReminderIn').value = all.reminder; $('schedReminderIn').oninput = () => { all.reminder = $('schedReminderIn').value; dirtyNow(); };
     renderEdOff();
     renderAvailFit();
+    const rows = [];   // every shift row, so a drag can show where someone fits
+    const fitAll = text => rows.forEach(r => r.fit(text));
+    {
+      const bar = $('schedPeople'), by = shiftsByPerson(d);
+      const hoursFor = v => { let h = 0; by.forEach((list, n) => { if (n.toLowerCase() === v.short.toLowerCase() || n.toLowerCase() === v.full.toLowerCase()) h += list.reduce((a, y) => a + y.hours, 0); }); return h; };
+      const chips = el('div', 'dragPool');
+      schedRoster(d).forEach(v => {
+        const c = el('span', 'dragChip pool');
+        c.draggable = true; c.tabIndex = 0;
+        const hrs = hoursFor(v);
+        c.append(el('span', null, v.short), el('small', null, hrs ? fmtHours(hrs) : '0 hrs'));
+        c.title = v.full + (v.avail?.hours ? ' · wants ' + v.avail.hours + ' hrs' : '') + (v.avail ? '' : ' · no availability on file') + ' · drag onto a shift';
+        c.addEventListener('dragstart', e => { schedDrag = { text: v.short, src: null }; e.dataTransfer.setData('text/plain', v.short); e.dataTransfer.effectAllowed = 'copyMove'; fitAll(v.short); document.body.classList.add('dragging'); });
+        c.addEventListener('dragend', () => { schedDrag = null; fitAll(null); document.body.classList.remove('dragging'); });
+        chips.append(c);
+      });
+      // dropping a shift's chip back here takes them off that shift
+      bar.ondragover = e => { if (schedDrag && schedDrag.src) { e.preventDefault(); bar.classList.add('dropHere'); } };
+      bar.ondragleave = () => bar.classList.remove('dropHere');
+      bar.ondrop = e => {
+        e.preventDefault(); bar.classList.remove('dropHere');
+        const g = schedDrag; if (!g || !g.src) return;
+        if (g.src.role === 'lead') g.src.s.lead = ''; else g.src.s.callers.splice(g.src.i, 1);
+        schedMsg(entry(g.text).person + ' taken off that shift.'); dirtyNow(); renderScheduleEditor();
+      };
+      const other = el('form', 'inlineRow dragOther');
+      const oi = el('input'); oi.placeholder = 'Someone not listed? Type a name'; oi.setAttribute('aria-label', 'Add someone who isn’t listed');
+      const ob = el('button', 'control', 'Add to list'); ob.type = 'submit';
+      other.append(oi, ob);
+      other.onsubmit = e => { e.preventDefault(); const n = oi.value.trim(); if (!n) return; schedExtra.add(n); renderScheduleEditor(); };
+      schedExtra.forEach(n => { if (![...chips.children].some(c => c.firstChild.textContent.toLowerCase() === n.toLowerCase())) {
+        const c = el('span', 'dragChip pool'); c.draggable = true; c.append(el('span', null, n), el('small', null, '0 hrs')); c.title = n + ' · drag onto a shift';
+        c.addEventListener('dragstart', e => { schedDrag = { text: n, src: null }; e.dataTransfer.setData('text/plain', n); fitAll(n); document.body.classList.add('dragging'); });
+        c.addEventListener('dragend', () => { schedDrag = null; fitAll(null); document.body.classList.remove('dragging'); });
+        chips.append(c);
+      } });
+      const msg = el('p', 'pubStatus', schedMsgText); msg.id = 'schedDragMsg'; msg.setAttribute('role', 'status');
+      bar.replaceChildren(el('h3', null, 'People'),
+        el('p', 'hint', 'Drag a name onto a shift’s Lead or Callers box. While you drag, shifts turn green if they’re available, yellow if they didn’t list that time, and red if they have approved time off. You’ll be asked before anyone is scheduled against a warning, so you can still schedule them. Drag a name from a shift back here to take them off. The hours next to each name are what they’re scheduled for.'),
+        chips, other, msg);
+    }
     $('schedDays').replaceChildren(...d.days.map(day => {
       const card = el('div', 'card dayEdit');
       const date = regular ? '' : ymd(addDays(parseYmd(editWeek), DAYS.indexOf(day.day)));
       card.append(el('h3', null, day.day));
       day.sessions.forEach((s, i) => {
-        const row = el('div', 'sessionEdit');
+        const row = el('div', 'sessionEdit dnd');
         const cap = el('p', 'capNote'); cap.setAttribute('aria-live', 'polite');
         const offNote = el('p', 'offNote'); offNote.setAttribute('aria-live', 'polite');
         const availNote = el('div', 'availNote');
@@ -1350,7 +1446,7 @@
             const full = shiftSize(s) >= MAX_PER_SHIFT;
             availNote.append(el('span', 'availLbl', full ? (free.length ? 'Shift is full. Also available: ' + free.map(x => x.short).join(', ') : 'Shift is full.') : free.length ? 'Available:' : 'No one else listed this shift as available.'));
             if (!full) free.forEach(x => {
-              const b = smallBtn('+ ' + x.short, 'availChip', () => { s.callers.push(x.short); dirtyNow(); renderScheduleEditor(); }, 'Add ' + x.name + ' to ' + day.day + ' ' + (s.label || 'shift'));
+              const b = smallBtn('+ ' + x.short, 'availChip', () => { if (placeOnShift(x.short, day, s, date, 'caller', null)) { dirtyNow(); renderScheduleEditor(); } }, 'Add ' + x.name + ' to ' + day.day + ' ' + (s.label || 'shift'));
               b.title = x.name + (x.hours ? ' · wants ' + x.hours + ' hrs' : '') + (x.notes ? '\n' + x.notes : '');
               availNote.append(b);
             });
@@ -1360,13 +1456,69 @@
           renderAvailFit();
         };
         showCap();
+        const redraw = () => { dirtyNow(); renderScheduleEditor(); };
+        const where = day.day + ' ' + (s.label || 'shift ' + (i + 1));
+        // a person on this shift: drag to move, ✕ to remove, double-click to edit (e.g. add their own hours)
+        const chip = (text, role, idx) => {
+          const warns = placeWarnings(text, day, s, date, true);
+          const c = el('span', 'dragChip' + (warns.some(w => w.kind === 'off') ? ' off' : warns.length ? ' unlisted' : ''));
+          c.draggable = true;
+          c.append(el('span', null, (warns.length ? '⚠ ' : '') + text));
+          c.title = (warns.length ? warns.map(w => w.text).join('\n') + '\n' : '') + 'Drag to move · double-click to edit';
+          c.addEventListener('dragstart', e => { schedDrag = { text, src: { s, role, i: idx } }; e.dataTransfer.setData('text/plain', text); e.dataTransfer.effectAllowed = 'move'; fitAll(text); document.body.classList.add('dragging'); });
+          c.addEventListener('dragend', () => { schedDrag = null; fitAll(null); document.body.classList.remove('dragging'); });
+          c.addEventListener('dblclick', () => {
+            const v = prompt('Edit this name (you can add their own hours in brackets, e.g. Grace (3-4:30)):', text);
+            if (v === null) return;
+            if (!v.trim()) { if (role === 'lead') s.lead = ''; else s.callers.splice(idx, 1); } else if (role === 'lead') s.lead = v.trim(); else s.callers[idx] = v.trim();
+            redraw();
+          });
+          const x = el('button', 'chipX', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Take ' + entry(text).person + ' off ' + where);
+          x.onclick = () => { if (role === 'lead') s.lead = ''; else s.callers.splice(idx, 1); schedMsg(entry(text).person + ' taken off ' + where + '.'); redraw(); };
+          c.append(x);
+          return c;
+        };
+        const zone = (role, label) => {
+          const box = el('div', 'dropZone ' + role);
+          box.append(el('span', 'zoneLbl', label));
+          const list = el('div', 'zoneChips');
+          if (role === 'lead') { if (s.lead) list.append(chip(s.lead, 'lead', 0)); else list.append(el('span', 'zoneEmpty', 'Drop the lead here')); }
+          else { s.callers.forEach((x, j) => list.append(chip(x, 'caller', j))); if (!s.callers.length) list.append(el('span', 'zoneEmpty', 'Drop callers here')); }
+          // a menu as well, for keyboards and phones (where dragging doesn't work)
+          const pick = el('select', 'zonePick'); pick.setAttribute('aria-label', (role === 'lead' ? 'Choose the lead for ' : 'Add a caller to ') + where);
+          pick.append(new Option(role === 'lead' ? (s.lead ? 'Change lead…' : 'Choose lead…') : '+ Add caller…', ''));
+          schedRoster(d).forEach(v => { const w = placeWarnings(v.short, day, s, date, false).filter(z => z.kind !== 'full'); pick.append(new Option((w.some(z => z.kind === 'off') ? '⛔ ' : w.length ? '⚠ ' : '') + v.short, v.short)); });
+          pick.append(new Option('Someone else…', '__other'));
+          pick.onchange = () => {
+            let v = pick.value; if (!v) return;
+            if (v === '__other') { v = prompt('Name:', ''); if (!v) { pick.value = ''; return; } }
+            if (placeOnShift(v, day, s, date, role, null)) redraw(); else pick.value = '';
+          };
+          box.append(list, pick);
+          box.addEventListener('dragover', e => { if (!schedDrag) return; e.preventDefault(); e.dataTransfer.dropEffect = schedDrag.src ? 'move' : 'copy'; box.classList.add('dropHere'); });
+          box.addEventListener('dragleave', () => box.classList.remove('dropHere'));
+          box.addEventListener('drop', e => {
+            e.preventDefault(); box.classList.remove('dropHere');
+            const g = schedDrag; if (!g) return;
+            schedDrag = null; document.body.classList.remove('dragging');
+            if (placeOnShift(g.text, day, s, date, role, g.src)) redraw(); else fitAll(null);
+          });
+          return box;
+        };
+        const zones = el('div', 'dropZones');
+        zones.append(zone('lead', 'Lead'), zone('caller', 'Callers'));
+        row.fit = text => {   // while dragging: green = available, yellow = didn't list it, red = time off
+          row.classList.remove('fitOk', 'fitWarn', 'fitOff');
+          if (!text) return;
+          const w = placeWarnings(text, day, s, date, [s.lead, ...s.callers].filter(Boolean).some(x => samePerson(x, text)));
+          row.classList.add(w.some(z => z.kind === 'off') ? 'fitOff' : w.length ? 'fitWarn' : 'fitOk');
+        };
+        rows.push(row);
         row.append(
           field('Shift name', 'text', s.label, v => { s.label = v; dirtyNow(); }, { placeholder: 'e.g., Afternoon' }),
           field('Time', 'text', s.time, v => { s.time = v; dirtyNow(); }, { placeholder: 'e.g., 3:00 - 5:00pm' }),
-          field('Lead', 'text', s.lead, v => { s.lead = v; dirtyNow(); showCap(); }, { placeholder: 'Optional' }),
-          field('Callers (one per line)', 'textarea', s.callers.join('\n'), v => { s.callers = lines(v); dirtyNow(); showCap(); }, { rows: 4, cls: 'wideField' }),
-          smallBtn('✕', 'danger', () => { day.sessions.splice(i, 1); dirtyNow(); renderScheduleEditor(); }, `Remove ${day.day} shift ${i + 1}`),
-          cap, offNote, availNote
+          smallBtn('✕ Remove shift', 'danger', () => { if ((s.lead || s.callers.length) && !confirm('Remove ' + where + ' and everyone on it?')) return; day.sessions.splice(i, 1); redraw(); }, `Remove ${day.day} shift ${i + 1}`),
+          zones, cap, offNote, availNote
         );
         card.append(row);
       });
