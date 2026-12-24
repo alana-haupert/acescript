@@ -2188,6 +2188,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   function showUnread(n) {
     unread = n;
     $('repBadge').hidden = !n; $('repBadge').textContent = n;
+    $('repReadAll').disabled = !n;
     homeSupNote();
   }
   function homeSupNote() {
@@ -2277,6 +2278,13 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     }));
   }
   $('repUnreadOnly').onchange = loadReports;
+  $('repReadAll').onclick = async () => {
+    if (!supervisor || !db || !unread) return;
+    $('repReadAll').disabled = true;
+    const { error } = await db.from('ace_shift_reports').update({ reviewed_at: new Date().toISOString(), reviewed_by: me.id }).is('reviewed_at', null);
+    repCountUnread(); await loadReports();
+    $('repListStatus').textContent = error ? 'Could not mark them read: ' + error.message : 'All shift reports marked as read.';
+  };
 
   /* ---------- Weekly hours (supervisors) ---------- */
   let hrsRows = [];          // last table, for the CSV download

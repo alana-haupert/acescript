@@ -683,3 +683,4 @@ body.dragging .sessionEdit.fitOff .dropZone{border-color:#d0665a;background:#fdf
 .flagDlg h2{margin:0 0 8px;font-size:20px}.flagDlg label{display:block;font-weight:700;font-size:13px;margin:12px 0 5px}
 .flagDlg textarea{width:100%;border:1px solid #cbd7df;border-radius:8px;padding:10px;font:inherit;box-sizing:border-box}
 @media print{.flagHint,.flagTag{display:none}}
+.repHeadBtns{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
