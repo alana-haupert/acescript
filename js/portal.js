@@ -1128,6 +1128,61 @@
   }
 
   let editWeek = 'regular';  // which schedule the editor shows: 'regular' or a Monday date
+
+  // Approved time off (this week onward), so the editor can remind the supervisor who asked off.
+  let edOff = null;
+  async function loadEdOff() {
+    if (!supervisor || !db) return;
+    const [{ data, error }, { data: staff }] = await Promise.all([
+      db.from('ace_time_off').select('user_id,start_date,end_date,shift').eq('status', 'approved').gte('end_date', weekKey(new Date())).order('start_date'),
+      db.from('ace_staff').select('user_id,name,email')]);
+    if (error) return;
+    const names = new Map((staff || []).map(p => [p.user_id, (p.name || '').trim() || (p.email || '').split('@')[0]]));
+    const firstCount = new Map();
+    names.forEach(n => { const f = n.split(' ')[0].toLowerCase(); if (f) firstCount.set(f, (firstCount.get(f) || 0) + 1); });
+    edOff = (data || []).map(r => ({ ...r, name: names.get(r.user_id) || 'Someone' }));
+    edOff.firstCount = firstCount;
+    if (!dirtyKeys.has('schedule')) renderScheduleEditor(); else renderEdOff();
+  }
+  // Time off that covers this person (full name, or a first name only one person has) on this date and shift.
+  function edOffFor(person, date, label) {
+    const p = String(person || '').trim().toLowerCase();
+    if (!edOff || !p) return null;
+    return edOff.find(t => {
+      const n = t.name.toLowerCase();
+      const same = n === p || (!p.includes(' ') && n.split(' ')[0] === p && edOff.firstCount.get(p) === 1);
+      return same && t.start_date <= date && date <= t.end_date && (!t.shift || shiftPart(t.shift) === shiftPart(label));
+    }) || null;
+  }
+  function renderEdOff() {
+    const box = $('schedTimeOff');
+    if (!edOff) { box.hidden = true; return; }
+    const regular = editWeek === 'regular';
+    const end = regular ? '9999-12-31' : ymd(addDays(parseYmd(editWeek), 6));
+    const list = edOff.filter(t => regular || (t.start_date <= end && t.end_date >= editWeek));
+    box.hidden = false;
+    const title = regular ? 'Upcoming approved time off' : 'Approved time off this week';
+    const items = list.map(t => {
+      const li = el('li');
+      li.append(el('strong', null, t.name), document.createTextNode(' · ' + toWhen(t)));
+      if (regular) {
+        const wk = weekKey(parseYmd(t.start_date) < new Date() ? new Date() : parseYmd(t.start_date));
+        li.append(document.createTextNode(' '), smallBtn(drafts.schedule?.weeks?.[wk] ? 'Open that week' : 'Plan that week', '', () => {
+          $('schedNewWeek').value = wk; $('schedAddWeek').onclick();
+        }));
+      }
+      return li;
+    });
+    box.replaceChildren(el('h3', null, '🗓 ' + title),
+      list.length ? el('ul') : el('p', 'hint', regular ? 'No one has approved time off coming up.' : 'No one has approved time off this week.'));
+    if (list.length) {
+      box.querySelector('ul').append(...items);
+      box.append(el('p', 'hint', regular
+        ? 'The regular schedule doesn’t change for time off. Plan those weeks to cover the shifts.'
+        : 'Shifts below that include someone with time off are flagged.'));
+    }
+  }
+
   function renderScheduleEditor() {
     const all = drafts.schedule; if (!all) return;
     const dirtyNow = () => markDirtyKey('schedule');
@@ -1147,16 +1202,22 @@
     $('schedNoteIn').value = d.note; $('schedNoteIn').oninput = () => { d.note = $('schedNoteIn').value; dirtyNow(); };
     $('schedReminderWrap').hidden = !regular;
     $('schedReminderIn').value = all.reminder; $('schedReminderIn').oninput = () => { all.reminder = $('schedReminderIn').value; dirtyNow(); };
+    renderEdOff();
     $('schedDays').replaceChildren(...d.days.map(day => {
       const card = el('div', 'card dayEdit');
+      const date = regular ? '' : ymd(addDays(parseYmd(editWeek), DAYS.indexOf(day.day)));
       card.append(el('h3', null, day.day));
       day.sessions.forEach((s, i) => {
         const row = el('div', 'sessionEdit');
         const cap = el('p', 'capNote'); cap.setAttribute('aria-live', 'polite');
+        const offNote = el('p', 'offNote'); offNote.setAttribute('aria-live', 'polite');
         const showCap = () => {
           const n = shiftSize(s);
           cap.textContent = n + ' of ' + MAX_PER_SHIFT + ' people, including the lead' + (n > MAX_PER_SHIFT ? ': too many, remove ' + (n - MAX_PER_SHIFT) + ' before publishing.' : n === MAX_PER_SHIFT ? ' (full).' : '.');
           cap.classList.toggle('over', n > MAX_PER_SHIFT);
+          const off = date ? [s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person).filter(p => edOffFor(p, date, s.label)) : [];
+          offNote.textContent = off.length ? '⚠ ' + (off.length === 1 ? off[0] + ' has' : off.slice(0, -1).join(', ') + ' and ' + off[off.length - 1] + ' have') + ' approved time off for this shift.' : '';
+          offNote.hidden = !off.length;
         };
         showCap();
         row.append(
@@ -1165,7 +1226,7 @@
           field('Lead', 'text', s.lead, v => { s.lead = v; dirtyNow(); showCap(); }, { placeholder: 'Optional' }),
           field('Callers (one per line)', 'textarea', s.callers.join('\n'), v => { s.callers = lines(v); dirtyNow(); showCap(); }, { rows: 4, cls: 'wideField' }),
           smallBtn('✕', 'danger', () => { day.sessions.splice(i, 1); dirtyNow(); renderScheduleEditor(); }, `Remove ${day.day} shift ${i + 1}`),
-          cap
+          cap, offNote
         );
         card.append(row);
       });
@@ -1400,6 +1461,7 @@
     if (!supervisor) return;
     if (!$('annFromIn').value) $('annFromIn').value = myFirstName();
     renderScheduleEditor();
+    loadEdOff();
     renderCampaignEditor();
     renderPlannedEditor();
     renderAnnouncementEditor();
@@ -2213,7 +2275,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
       const reply = el('textarea'); reply.id = replyId; reply.rows = 2; reply.maxLength = 2000; reply.value = r.reply || '';
       const decide = async status => {
         const { error: e } = await db.from('ace_time_off').update({ status, reply: reply.value.trim(), decided_at: new Date().toISOString(), decided_by: me.id }).eq('id', r.id);
-        if (e) $('toListStatus').textContent = 'Could not save: ' + e.message; else loadTimeOff();
+        if (e) $('toListStatus').textContent = 'Could not save: ' + e.message; else { loadTimeOff(); loadEdOff(); }
       };
       const btns = el('div', 'btnRow');
       if (r.status !== 'approved') btns.append(smallBtn(r.status === 'denied' ? 'Change to approved' : 'Approve', 'primary', () => decide('approved')));
