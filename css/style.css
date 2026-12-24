@@ -84,9 +84,10 @@ header{flex-wrap:wrap}
 .homeShift{margin:6px 0 0;font-size:16px;font-weight:600;color:var(--navy)}
 .homeHero .control.primary{flex:none}
 .homeHero>div:first-child{flex:1;min-width:0}
-.homeHero .reportNote{margin-top:16px;padding:12px 14px 12px 18px;border:1px solid #b3e2f5;border-radius:12px;max-width:760px}
-.homeHero .reportNote p{font-size:15px;color:var(--navy)}
-.homeHero .reportNote .control.primary{font-size:14px;padding:8px 14px}
+.homeNote{margin:10px 0 0;font-size:16px;font-weight:600;color:var(--navy);max-width:720px}
+.homeActions{display:flex;flex-direction:column;align-items:stretch;gap:10px;flex:none}
+.homeActions .control{text-align:center;text-decoration:none}
+.homeReportBtn{background:#ffffffe6;border-color:transparent}
 .control.big{padding:14px 22px;font-size:16px;text-decoration:none;white-space:nowrap}
 .announce{border-left:5px solid var(--gold);background:#f2faff}
 .announce p{margin:6px 0 0;white-space:pre-line;color:var(--ink);font-size:16px}

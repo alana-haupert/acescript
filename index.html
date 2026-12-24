@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226i">
+<link rel="stylesheet" href="css/style.css?v=20261226j">
 </head>
 <body>
 <header>
@@ -48,12 +48,12 @@
       <p class="homeDate" id="homeDate"></p>
       <h1 id="homeTitle">Welcome</h1>
       <p class="homeShift" id="homeShift" hidden></p>
-      <div class="reportNote leadOnly" id="homeReport" hidden>
-        <p id="homeReportText">Leading a shift? Record who came and leave notes for the supervisors.</p>
-        <a class="control primary" id="homeReportLink" href="#report">Send a shift report →</a>
-      </div>
+      <p class="homeNote leadOnly" id="homeReport" hidden><span id="homeReportText">Leading a shift? Record who came and leave notes for the supervisors.</span></p>
     </div>
-    <a class="control primary big" href="#call">Start calling →</a>
+    <div class="homeActions">
+      <a class="control primary big" href="#call">Start calling →</a>
+      <a class="control homeReportBtn leadOnly" id="homeReportLink" href="#report" hidden>Send a shift report →</a>
+    </div>
   </div>
   <section class="card toNotice" id="homeTimeOff" hidden aria-labelledby="homeTimeOffTitle">
     <h2 id="homeTimeOffTitle">Time off update</h2>
@@ -652,11 +652,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226i"></script>
-<script src="js/script-default.js?v=20261226i"></script>
-<script src="js/app.js?v=20261226i"></script>
-<script src="js/planned-giving-default.js?v=20261226i"></script>
-<script src="js/portal.js?v=20261226i"></script>
-<script src="js/game.js?v=20261226i"></script>
+<script src="js/config.js?v=20261226j"></script>
+<script src="js/script-default.js?v=20261226j"></script>
+<script src="js/app.js?v=20261226j"></script>
+<script src="js/planned-giving-default.js?v=20261226j"></script>
+<script src="js/portal.js?v=20261226j"></script>
+<script src="js/game.js?v=20261226j"></script>
 </body>
 </html>
