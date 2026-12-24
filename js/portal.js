@@ -621,8 +621,28 @@
   }
   function statusPill(c) { const st = campStatus(c); return st ? el('span', 'statusPill ' + st.cls, st.text) : null; }
 
+  // Campaigns grouped by date: running now (ending soonest first), upcoming (starting soonest first),
+  // no dates yet (as entered), then past (most recent first).
+  const CAMP_GROUPS = [['now', 'Running now'], ['soon', 'Upcoming'], ['none', 'Dates not set yet'], ['past', 'Past campaigns']];
+  function campGroups(list) {
+    const t = ymd(new Date());
+    const groupOf = c => {
+      const st = campStatus(c); if (st) return st.cls;
+      if (c.start) return c.start > t ? 'soon' : 'now';     // only a start date
+      if (c.end) return c.end < t ? 'past' : 'now';         // only an end date
+      return 'none';
+    };
+    const by = { now: [], soon: [], none: [], past: [] };
+    list.forEach(c => by[groupOf(c)].push(c));
+    by.now.sort((a, b) => (a.end || '9999').localeCompare(b.end || '9999'));
+    by.soon.sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+    by.past.sort((a, b) => (b.end || b.start || '').localeCompare(a.end || a.start || ''));
+    return CAMP_GROUPS.map(([key, title]) => ({ key, title, list: by[key] })).filter(g => g.list.length);
+  }
+
   function renderCampaigns() {
-    const list = data('campaigns').campaigns;
+    const groups = campGroups(data('campaigns').campaigns);
+    const list = groups.flatMap(g => g.list);
     $('campJump').replaceChildren(...(list.length > 1 ? list.map(c => {
       const a = el('a', 'campChipLink', c.name || 'Untitled'); a.href = '#campaigns'; a.onclick = e => { e.preventDefault(); document.getElementById('camp-' + c.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; return a;
     }) : []));
@@ -667,6 +687,15 @@
       return card;
     });
     if (!cards.length) cards.push(el('p', 'card emptyNote', 'No campaigns yet. Supervisors add them in Supervisor tools → Campaign info.'));
+    // A heading for each group, when there's more than one kind.
+    if (groups.length > 1) {
+      let i = 0;
+      groups.forEach(g => {
+        const h = el('h2', 'campGroup ' + g.key, g.title);
+        h.append(el('span', 'campGroupCount', String(g.list.length)));
+        cards.splice(i, 0, h); i += g.list.length + 1;
+      });
+    }
     $('campList').replaceChildren(...cards);
     if (contentError) $('campList').prepend(setupNote());
   }

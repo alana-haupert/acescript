@@ -493,3 +493,7 @@ header{flex-wrap:wrap;row-gap:10px}
 .repNote.needReason{border-color:#9b7fd0!important;background:#faf8fe!important}
 .repNote.missing{border-color:#a3362b!important;outline:2px solid #f2c4bd}
 @media print{.person.st-calledoff{background:none;box-shadow:none;color:inherit}}
+/* Campaign groups by date */
+.campGroup{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:#00709c;margin:22px 0 10px}
+.campGroup:first-child{margin-top:4px}.campGroup.past{color:var(--muted)}
+.campGroupCount{font-size:11px;letter-spacing:0;background:#e6f5fc;color:#00709c;border-radius:999px;padding:1px 8px}.campGroup.past .campGroupCount{background:#eef1f4;color:var(--muted)}
