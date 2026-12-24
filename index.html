@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226c">
+<link rel="stylesheet" href="css/style.css?v=20261226d">
 </head>
 <body>
 <header>
@@ -435,6 +435,7 @@
           </div>
         </div>
         <div class="schedTimeOff" id="schedTimeOff" hidden></div>
+        <div class="schedAvailFit" id="schedAvailFit" hidden></div>
         <div class="twoCol">
           <div id="schedTitleWrap"><label for="schedTitleIn">Schedule title</label><input id="schedTitleIn" placeholder="e.g., Spring schedule"></div>
           <div><label for="schedNoteIn" id="schedNoteLabel">Note under the title</label><input id="schedNoteIn" placeholder="e.g., No shifts on Monday for the holiday"></div>
@@ -606,7 +607,7 @@
       <div id="toList"></div>
       <div class="card">
         <h2>Availability</h2>
-        <p class="hint">What callers and leads said they can work. Each shift lists who is available; their comments are below.</p>
+        <p class="hint">What callers and leads said they can work, from the portal questionnaire and the check-in form. Each shift lists who is available; their comments are below. When someone answers in the portal, that replaces their check-in form answers. The schedule editor uses this to suggest who to put on each shift.</p>
         <p class="pubStatus" id="avListStatus" role="status"></p>
         <div id="avSummary"></div>
         <div id="avPeople"></div>
@@ -647,11 +648,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226c"></script>
-<script src="js/script-default.js?v=20261226c"></script>
-<script src="js/app.js?v=20261226c"></script>
-<script src="js/planned-giving-default.js?v=20261226c"></script>
-<script src="js/portal.js?v=20261226c"></script>
-<script src="js/game.js?v=20261226c"></script>
+<script src="js/config.js?v=20261226d"></script>
+<script src="js/script-default.js?v=20261226d"></script>
+<script src="js/app.js?v=20261226d"></script>
+<script src="js/planned-giving-default.js?v=20261226d"></script>
+<script src="js/portal.js?v=20261226d"></script>
+<script src="js/game.js?v=20261226d"></script>
 </body>
 </html>

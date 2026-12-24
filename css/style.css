@@ -581,3 +581,16 @@ header{flex-wrap:wrap;row-gap:10px}
 .avPeopleList{list-style:none;padding:0;margin:0}
 .avPeopleList li{padding:8px 0;border-top:1px solid #e3eaef}
 .avNote{margin:4px 0 0;white-space:pre-wrap}
+.availNote{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px;font-size:13px}
+.availLbl{color:var(--muted);font-weight:700}
+.control.availChip{padding:3px 10px;font-size:12px;border-radius:999px;background:#e3f5fc;border-color:#7fcdee;color:#0b4f6c}
+.availWarn{color:#8a5a00;font-weight:700}
+.schedAvailFit{margin:12px 0;padding:12px 16px;border-radius:12px;background:#f2f8fc;border:1px solid #cfe3ef}
+.schedAvailFit h3{margin:0 0 4px;font-size:15px;color:var(--navy)}
+.fitTable{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}
+.fitTable th{text-align:left;font-size:12px;color:var(--muted);padding:4px 8px;border-bottom:1px solid #cfe3ef}
+.fitTable td{padding:5px 8px;border-bottom:1px solid #e3edf3}
+.fitTable td.num{font-variant-numeric:tabular-nums}
+.fitTable tr.under td:nth-child(2){color:#a3362b;font-weight:700}
+.fitTable tr.over td:nth-child(2){color:#8a5a00;font-weight:700}
+.fitTable tr.ok td:nth-child(2){color:#1d6b3e;font-weight:700}

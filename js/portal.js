@@ -1183,6 +1183,66 @@
     }
   }
 
+  // Everyone's availability for the schedule editor: portal answers win over spreadsheet rows for the same person.
+  let edAvail = null;
+  async function loadAvailAll() {
+    if (!supervisor || !db) return null;
+    const [{ data: rows }, { data: staff }, { data: sheet }] = await Promise.all([
+      db.from('ace_availability').select('user_id,slots,notes,updated_at'),
+      db.from('ace_staff').select('user_id,name,email,role'),
+      db.from('ace_availability_sheet').select('*').order('name')]);
+    const people = new Map((staff || []).map(p => [p.user_id, p]));
+    const nameOf = id => { const p = people.get(id); return (p?.name || '').trim() || (p?.email || '').split('@')[0] || 'Someone'; };
+    const list = (rows || []).map(r => ({ name: nameOf(r.user_id), user_id: r.user_id, slots: r.slots || [], notes: r.notes || '', hours: '', updated_at: r.updated_at, source: 'portal' }));
+    const same = (a, b) => { a = a.toLowerCase(); b = b.toLowerCase(); return a === b || a.split(' ')[0] === b || b.split(' ')[0] === a; };
+    for (const r of sheet || []) {
+      if (list.some(x => x.source === 'portal' && same(x.name, r.name))) continue;
+      list.push({ name: r.name.trim(), id: r.id, slots: r.slots || [], notes: r.notes || '', hours: r.hours || '', start_date: r.start_date, updated_at: r.updated_at, source: 'sheet', from: r.source });
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    const firstCount = new Map();
+    list.forEach(x => { const f = x.name.split(' ')[0].toLowerCase(); firstCount.set(f, (firstCount.get(f) || 0) + 1); });
+    // The name to write on the schedule: first name when only one person has it (the schedule uses first names).
+    list.forEach(x => { const f = x.name.split(' ')[0]; x.short = firstCount.get(f.toLowerCase()) === 1 ? f : x.name; });
+    list.match = person => {
+      const p = String(person || '').trim().toLowerCase();
+      return p ? list.find(x => x.name.toLowerCase() === p || x.short.toLowerCase() === p) || null : null;
+    };
+    list.staff = staff || [];
+    return list;
+  }
+  async function loadEdAvail() {
+    edAvail = await loadAvailAll();
+    if (!dirtyKeys.has('schedule')) renderScheduleEditor(); else renderAvailFit();
+  }
+  const hasSlot = (x, day, s) => x.slots.some(k => { const [d, l] = k.split('|'); return d === day && shiftPart(l) === shiftPart(s.label || 'Shift'); });
+  // Hours each person would get from the schedule being edited, next to the hours they asked for.
+  function renderAvailFit() {
+    const box = $('schedAvailFit');
+    const d = drafts.schedule && (editWeek === 'regular' ? drafts.schedule : drafts.schedule.weeks[editWeek]);
+    if (!edAvail || !edAvail.length || !d) { box.hidden = true; return; }
+    const by = shiftsByPerson(d);
+    const sched = new Map();
+    by.forEach((list, person) => { const x = edAvail.match(person); if (x) sched.set(x, (sched.get(x) || 0) + list.reduce((a, y) => a + y.hours, 0)); });
+    const t = el('table', 'fitTable');
+    const hr = el('tr'); ['Person', 'Hours scheduled', 'Hours they want', 'Shifts they can work'].forEach(h => hr.append(el('th', null, h)));
+    const head = el('thead'); head.append(hr); const body = el('tbody');
+    edAvail.forEach(x => {
+      const h = sched.get(x) || 0;
+      const want = String(x.hours || '').match(/\d+(?:\.\d+)?/g)?.map(Number) || [];
+      const lo = want.length ? want[0] : null, hi = want.length ? want[want.length - 1] : null;
+      const state = lo == null ? '' : h < lo ? 'under' : /\+/.test(x.hours) || h <= hi + 0.01 ? 'ok' : 'over';
+      const tr = el('tr', state);
+      tr.append(el('td', null, x.name), el('td', 'num', fmtHours(h) + (state === 'under' ? ' ↓' : state === 'over' ? ' ↑' : state === 'ok' ? ' ✓' : '')), el('td', null, x.hours || '—'), el('td', 'num', String(x.slots.length)));
+      body.append(tr);
+    });
+    t.append(head, body);
+    box.hidden = false;
+    box.replaceChildren(el('h3', null, '⏱ Hours vs. availability'),
+      el('p', 'hint', 'From the availability questionnaire and the check-in form. ✓ in their range, ↓ fewer hours than they asked for, ↑ more. Each shift below suggests who is free.'),
+      (() => { const w = el('div', 'avWrap'); w.append(t); return w; })());
+  }
+
   function renderScheduleEditor() {
     const all = drafts.schedule; if (!all) return;
     const dirtyNow = () => markDirtyKey('schedule');
@@ -1203,6 +1263,7 @@
     $('schedReminderWrap').hidden = !regular;
     $('schedReminderIn').value = all.reminder; $('schedReminderIn').oninput = () => { all.reminder = $('schedReminderIn').value; dirtyNow(); };
     renderEdOff();
+    renderAvailFit();
     $('schedDays').replaceChildren(...d.days.map(day => {
       const card = el('div', 'card dayEdit');
       const date = regular ? '' : ymd(addDays(parseYmd(editWeek), DAYS.indexOf(day.day)));
@@ -1211,6 +1272,7 @@
         const row = el('div', 'sessionEdit');
         const cap = el('p', 'capNote'); cap.setAttribute('aria-live', 'polite');
         const offNote = el('p', 'offNote'); offNote.setAttribute('aria-live', 'polite');
+        const availNote = el('div', 'availNote');
         const showCap = () => {
           const n = shiftSize(s);
           cap.textContent = n + ' of ' + MAX_PER_SHIFT + ' people, including the lead' + (n > MAX_PER_SHIFT ? ': too many, remove ' + (n - MAX_PER_SHIFT) + ' before publishing.' : n === MAX_PER_SHIFT ? ' (full).' : '.');
@@ -1218,6 +1280,22 @@
           const off = date ? [s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person).filter(p => edOffFor(p, date, s.label)) : [];
           offNote.textContent = off.length ? '⚠ ' + (off.length === 1 ? off[0] + ' has' : off.slice(0, -1).join(', ') + ' and ' + off[off.length - 1] + ' have') + ' approved time off for this shift.' : '';
           offNote.hidden = !off.length;
+          availNote.replaceChildren();
+          if (edAvail && edAvail.length) {
+            const on = [s.lead, ...s.callers].filter(Boolean).map(x => edAvail.match(entry(x).person)).filter(Boolean);
+            const free = edAvail.filter(x => hasSlot(x, day.day, s) && !on.includes(x) && !(date && edOffFor(x.name, date, s.label)) && !(date && edOffFor(x.short, date, s.label)));
+            const notListed = on.filter(x => !hasSlot(x, day.day, s)).map(x => x.short);
+            const full = shiftSize(s) >= MAX_PER_SHIFT;
+            availNote.append(el('span', 'availLbl', full ? (free.length ? 'Shift is full. Also available: ' + free.map(x => x.short).join(', ') : 'Shift is full.') : free.length ? 'Available:' : 'No one else listed this shift as available.'));
+            if (!full) free.forEach(x => {
+              const b = smallBtn('+ ' + x.short, 'availChip', () => { s.callers.push(x.short); dirtyNow(); renderScheduleEditor(); }, 'Add ' + x.name + ' to ' + day.day + ' ' + (s.label || 'shift'));
+              b.title = x.name + (x.hours ? ' · wants ' + x.hours + ' hrs' : '') + (x.notes ? '\n' + x.notes : '');
+              availNote.append(b);
+            });
+            if (notListed.length) availNote.append(el('span', 'availWarn', '⚠ Didn’t list this shift: ' + notListed.join(', ')));
+          }
+          availNote.hidden = !(edAvail && edAvail.length);
+          renderAvailFit();
         };
         showCap();
         row.append(
@@ -1226,7 +1304,7 @@
           field('Lead', 'text', s.lead, v => { s.lead = v; dirtyNow(); showCap(); }, { placeholder: 'Optional' }),
           field('Callers (one per line)', 'textarea', s.callers.join('\n'), v => { s.callers = lines(v); dirtyNow(); showCap(); }, { rows: 4, cls: 'wideField' }),
           smallBtn('✕', 'danger', () => { day.sessions.splice(i, 1); dirtyNow(); renderScheduleEditor(); }, `Remove ${day.day} shift ${i + 1}`),
-          cap, offNote
+          cap, offNote, availNote
         );
         card.append(row);
       });
@@ -1462,6 +1540,7 @@
     if (!$('annFromIn').value) $('annFromIn').value = myFirstName();
     renderScheduleEditor();
     loadEdOff();
+    loadEdAvail();
     renderCampaignEditor();
     renderPlannedEditor();
     renderAnnouncementEditor();
@@ -2281,40 +2360,44 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     const { error } = await db.from('ace_availability').upsert({ user_id: me.id, slots, notes }, { onConflict: 'user_id' });
     if (error) { $('avStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not save: ' + error.message; return; }
     $('avStatus').textContent = 'Saved. Your supervisor can see it now.';
+    if (supervisor) { loadAvailability(); loadEdAvail(); }
     loadMyAvailability();
   };
 
   // Supervisors: who is available for each shift, plus everyone's comments.
   async function loadAvailability() {
     if (!supervisor || !db) return;
-    const [{ data: rows, error }, { data: staff }] = await Promise.all([
-      db.from('ace_availability').select('user_id,slots,notes,updated_at'),
-      db.from('ace_staff').select('user_id,name,email,role')]);
-    if (error) { $('avListStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not load availability: ' + error.message; return; }
+    const list = await loadAvailAll();
+    if (!list) return;
     $('avListStatus').textContent = '';
-    const people = new Map((staff || []).map(p => [p.user_id, p]));
-    const nameOf = id => { const p = people.get(id); return (p?.name || '').trim() || (p?.email || '').split('@')[0] || 'Someone'; };
-    const list = (rows || []).map(r => ({ ...r, name: nameOf(r.user_id) })).sort((a, b) => a.name.localeCompare(b.name));
-    $('avSummary').replaceChildren(avTable((td, c) => {
-      const who = list.filter(r => (r.slots || []).includes(c.key)).map(r => r.name);
+    $('avSummary').replaceChildren(avTable((td, c, day) => {
+      const who = list.filter(r => hasSlot(r, day, { label: c.key.split('|')[1] })).map(r => r.short);
       td.append(el('div', 'avTime', c.time || ''), el('div', 'avCount', who.length + ' available'));
       if (who.length) td.append(el('div', 'avNames', who.join(', ')));
     }));
-    const missing = (staff || []).filter(p => p.role !== 'supervisor' && !list.some(r => r.user_id === p.user_id)).map(p => nameOf(p.user_id)).sort();
+    const missing = list.staff.filter(p => p.role !== 'supervisor' && !list.some(r => r.user_id === p.user_id || r.name.toLowerCase() === (p.name || '').trim().toLowerCase())).map(p => (p.name || '').trim() || (p.email || '').split('@')[0]).sort();
     const out = [];
     if (list.length) {
       const ul = el('ul', 'avPeopleList');
       list.forEach(r => {
         const li = el('li');
-        li.append(el('strong', null, r.name), el('span', 'hint', ' · ' + (r.slots || []).length + ' shift' + ((r.slots || []).length === 1 ? '' : 's') + ' · updated ' + new Date(r.updated_at).toLocaleDateString()));
+        const meta = [(r.slots.length) + ' shift' + (r.slots.length === 1 ? '' : 's'), r.hours ? 'wants ' + r.hours + ' hrs' : '', r.start_date ? 'starts ' + fmtDate(r.start_date) : '',
+          r.source === 'sheet' ? 'from ' + (r.from || 'a spreadsheet') : 'answered in the portal ' + new Date(r.updated_at).toLocaleDateString()].filter(Boolean).join(' · ');
+        li.append(el('strong', null, r.name), el('span', 'hint', ' · ' + meta));
+        if (r.source === 'sheet') li.append(document.createTextNode(' '), smallBtn('Remove', 'danger', async () => {
+          if (!confirm('Remove ' + r.name + '’s spreadsheet availability?')) return;
+          const { error: e } = await db.from('ace_availability_sheet').delete().eq('id', r.id);
+          if (e) $('avListStatus').textContent = 'Could not remove: ' + e.message; else { loadAvailability(); loadEdAvail(); }
+        }, 'Remove ' + r.name + '’s spreadsheet availability'));
         if (r.notes) li.append(el('p', 'avNote', r.notes));
         ul.append(li);
       });
       out.push(el('h3', null, 'Responses and comments'), ul);
     } else out.push(el('p', 'emptyNote', 'No one has filled in their availability yet.'));
-    if (missing.length) out.push(el('p', 'hint', 'Haven’t answered yet: ' + missing.join(', ')));
+    if (missing.length) out.push(el('p', 'hint', 'Haven’t answered in the portal yet: ' + missing.join(', ')));
     $('avPeople').replaceChildren(...out);
   }
+
 
   // Supervisors
   async function toCountPending() {
