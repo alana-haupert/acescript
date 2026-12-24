@@ -13,7 +13,7 @@
   let overlay, canvas, ctx, raf = 0, running = false, over = false, started = false, panelOpen = false;
   let t = 0, speed = 0, dist = 0, bonus = 0, best = +(localStorage.getItem(BEST_KEY) || 0);
   let player, obstacles, spawnIn, clouds, trees, buildings, last = 0, nextBuilding = 0;
-  let ending = null;   // Level 1's ending scene, once Thistle has been outrun
+  let ending = null, level = 1, approaching = false;   // Level 1's ending scene, once Thistle has been outrun
   let boss = null, warning = 0, nextBossAt = BOSS_FIRST, flash = '', flashFor = 0;
 
   /* ---------- Drawing helpers ---------- */
@@ -254,7 +254,29 @@
     R(x, base - 30, w, 6, USU); text('THE SPECTRUM', x + w / 2, base - 9, '800 9px system-ui, sans-serif', USU);
     for (let i = 0; i < 6; i++) R(x + 14 + i * 36, base - 20, 18, 8, '#8fa9b8');
   }
+  // The USU Credit Union / University Alumni Center, from its photo: modern white and light-gray
+  // blocks, long bands of glass with sunshade fins, a warm wood-toned band and a tall glass entry.
+  function drawAlumni(x) {
+    const base = LAWN_TOP + 2, WHITE = '#f1f2f0', GRAY = '#d5d9da', GLASS = '#5f8297', MULL = '#3e5a6b', WOOD = '#9a5f3c';
+    R(x + 120, base - 100, 52, 10, '#e4e7e7'); R(x + 186, base - 97, 30, 8, '#e4e7e7');            // rooftop units
+    R(x + 80, base - 86, 160, 86, WHITE); R(x + 78, base - 90, 164, 5, '#e6e8e7'); R(x + 80, base - 85, 160, 16, WOOD);
+    text('USU CREDIT UNION', x + 160, base - 73, '800 8px system-ui, sans-serif', '#fff');
+    R(x + 92, base - 62, 136, 20, GLASS); for (let i = 0; i <= 8; i++) R(x + 92 + i * 17, base - 62, 2, 20, WHITE);
+    R(x + 92, base - 34, 136, 28, GLASS); for (let i = 0; i <= 8; i++) R(x + 92 + i * 17, base - 34, 2, 28, MULL);
+    R(x, base - 96, 96, 96, GRAY); R(x - 2, base - 100, 100, 5, '#eceeed');                         // glass corner block
+    for (let r = 0; r < 2; r++) {
+      R(x + 8, base - 86 + r * 44, 80, 30, GLASS);
+      for (let i = 0; i <= 5; i++) R(x + 8 + i * 16, base - 86 + r * 44, 2, 30, MULL);
+      for (let k = 0; k < 3; k++) R(x + 5, base - 84 + r * 44 + k * 10, 86, 2, '#f6f7f6');           // sunshade fins
+    }
+    R(x + 236, base - 82, 64, 82, '#c9cdcd'); R(x + 243, base - 76, 50, 76, '#86aabd');              // glass entry
+    for (let i = 1; i < 5; i++) R(x + 243 + i * 10, base - 76, 2, 76, MULL);
+    R(x + 232, base - 42, 72, 4, '#eceeed'); R(x + 258, base - 28, 22, 28, MULL); R(x + 268, base - 28, 2, 28, '#9fb7c4');
+    R(x + 128, base - 12, 74, 16, USU); text('ALUMNI CENTER', x + 165, base, '800 8px system-ui, sans-serif', '#fff');
+    for (let i = 0; i < 8; i++) ellipse(x + 14 + i * 26, base + 2, 9, 6, i % 2 ? '#5f8f4a' : '#6f9e55');   // shrubs
+  }
   const BLDG = {
+    alumni: { w: 304, draw: drawAlumni },
     callcenter: { w: 380, draw: drawCallCenter }, oldmain: { w: 230, draw: drawOldMain }, hall: { w: 170, draw: drawBrickHall },
     library: { w: 200, draw: drawLibrary }, spectrum: { w: 230, draw: drawSpectrum }
   };
@@ -338,30 +360,60 @@
     R(x + 54, y - 9, 46, 11, USU); text('THISTLE', x + 77, y, '900 9px system-ui, sans-serif', '#fff');
   } };
 
+  /* ---------- Levels ---------- */
+  const MAX_LEVEL = 3;
+  const LEVELS = {
+    1: { goal: BOSS_FIRST, goalLabel: 'Thistle', start: 6, intro: 'Your shift starts at the ACE call center!', tip: 'Outrun Thistle to finish Level 1!' },
+    2: { goal: 1200, goalLabel: 'Alumni Center', start: 7, intro: 'Level 2: Find Jonathan Young!', tip: 'Run to the Alumni Center to find Jonathan Young!' },
+    3: { goal: 1400, goalLabel: 'I.T. guys', start: 8, intro: 'Level 3: Find the I.T. guys!', tip: 'Find the I.T. guys, Alejandro and Tyler!' }
+  };
+  const unlocked = () => { try { return Math.min(MAX_LEVEL, Math.max(1, +(localStorage.getItem(LEVEL_KEY) || 1) || 1)); } catch (e) { return 1; } };
+  const unlock = n => { try { if (+(localStorage.getItem(LEVEL_KEY) || 1) < n) localStorage.setItem(LEVEL_KEY, String(n)); } catch (e) { /* storage blocked */ } };
+  const playerName = () => { try { return (window.aceMyFirstName && window.aceMyFirstName()) || 'Aggie'; } catch (e) { return 'Aggie'; } };
+  const introMsg = () => triesLeft() ? 'Level ' + level + '. You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + '). Jump: Space, ↑ or tap. Duck: ↓. ' + LEVELS[level].tip : OUT_MSG;
+  function syncLevels() {
+    const box = overlay && overlay.querySelector('.gameLevels'); if (!box) return;
+    const top = unlocked();
+    box.replaceChildren(...Array.from({ length: MAX_LEVEL }, (_, i) => {
+      const n = i + 1, b = document.createElement('button');
+      b.type = 'button'; b.className = 'control gameLvl'; b.textContent = n > top ? '🔒 Level ' + n : 'Level ' + n;
+      b.disabled = n > top; b.setAttribute('aria-pressed', String(n === level));
+      if (n > top) b.title = 'Finish Level ' + (n - 1) + ' to unlock';
+      b.onclick = () => { level = n; if (panelOpen) togglePanel(false); reset(); started = false; overlay.querySelector('.gameMsg').textContent = introMsg(); syncLevels(); canvas.focus && b.blur(); };
+      return b;
+    }));
+  }
+
   /* ---------- Game state ---------- */
   function reset() {
-    speed = 6; dist = 0; bonus = 0; t = 0; over = false; ending = null;
+    speed = LEVELS[level].start; dist = 0; bonus = 0; t = 0; over = false; ending = null; approaching = false;
     boss = null; warning = 0; nextBossAt = BOSS_FIRST; flash = ''; flashFor = 0;
     player = { x: 300, y: GROUND - 52, vy: 0, duck: false, onGround: true };
     obstacles = []; spawnIn = 110;
     clouds = [0, 1, 2, 3, 4].map(i => ({ x: i * 210 + 40, y: 18 + (i % 3) * 16, s: 0.7 + (i % 2) * 0.4 }));
     trees = []; for (let i = 0; i < 9; i++) trees.push({ x: i * 120 + 380 + (i % 3) * 20, kind: i % 3 });
-    buildings = [{ type: 'callcenter', x: 110 }]; nextBuilding = 0;
-    let bx = 110 + BLDG.callcenter.w + 90;
+    // Level 1 starts at the ACE call center; Level 2 starts out on campus
+    buildings = level === 1 ? [{ type: 'callcenter', x: 110 }] : [{ type: 'library', x: 40 }]; nextBuilding = 0;
+    let bx = level === 1 ? 110 + BLDG.callcenter.w + 90 : 40 + BLDG.library.w + 80;
     while (bx < W + 300) { const type = CYCLE[nextBuilding++ % CYCLE.length]; buildings.push({ type, x: bx }); bx += BLDG[type].w + 70 + Math.random() * 60; }
   }
   function jump() {
     if (panelOpen) return;
     if (ending) {
-      if (!ending.done) { if (ending.arrived) ending.arrived = Math.min(ending.arrived, ending.t - END_LINE.length * TYPE); return; }   // tap to show the whole line
-      if (!useTry()) return; reset(); overlay.querySelector('.gameMsg').textContent = runMsg(); return;
+      const e = ending;
+      if (!e.done) {   // tap to finish the line, then to move on to the next one
+        if (e.arrived) { const len = e.lines[e.li].length; if (e.t - e.ls < len * TYPE) e.ls = e.t - len * TYPE; else if (e.li < e.lines.length - 1) { e.li++; e.ls = e.t; } else finishLevel(); }
+        return;
+      }
+      level = Math.min(MAX_LEVEL, e.level + 1); reset(); started = false; syncLevels();
+      overlay.querySelector('.gameMsg').textContent = introMsg(); return;
     }
     if (over) { if (!useTry()) return; reset(); overlay.querySelector('.gameMsg').textContent = runMsg(); return; }
     if (!started) { if (!useTry()) return; started = true; overlay.querySelector('.gameMsg').textContent = runMsg(); }
     if (player.onGround) { player.vy = -12.8; player.onGround = false; }
   }
   function spawn() {
-    if (score() > 300 && Math.random() < 0.28) {
+    if ((level > 1 || score() > 300) && Math.random() < (level > 1 ? 0.33 : 0.28)) {
       obstacles.push({ kind: GULL, x: W + 10, y: Math.random() < 0.55 ? GROUND - 54 : GROUND - 112 });
     } else {
       const k = OBST[Math.floor(Math.random() * OBST.length)];
@@ -376,26 +428,106 @@
     overlay.querySelector('.gameMsg').textContent = 'Call dropped by ' + name + '! ' + (triesLeft() ? 'Press Space or tap to call again (' + triesText() + ').' : 'That was your last try for today. Come back tomorrow!');
   }
 
-  /* ---------- End of Level 1: the campus slows to a stop, Thistle trots back and asks for help ---------- */
-  const END_LINE = 'You have passed my test, but I need help, can you find Jonathan Young to help me fundraise for a new pasture?';
-  const TYPE = 1.6, THISTLE_STOP = 470;          // frames per letter; where Thistle stops to talk
+  /* ---------- Jonathan Young (Level 2), drawn on a 2px grid from his photo: swept-up brown hair with
+     short sides, mustache and goatee, white open-collar shirt and a navy blazer. Faces the player. ---------- */
+  function drawJY(x, y, f, wave) {
+    const P = (cx, cy, w, h, c) => R(x + cx * 2, y + cy * 2, w * 2, h * 2, c);
+    const SKIN = '#f1c6a6', HAIR = '#6b4428', HAIR_D = '#4e301b', SIDE = '#9a7a60', BLZ = '#1d2b45', BLZ_L = '#2c3d5e', PANTS = '#283346', SHOE = '#5b3a24';
+    const la = f === 1 ? 1 : 0, ra = f === 2 ? 1 : 0;
+    // legs and shoes (walk cycle)
+    P(5, 22, 3, 8 - la, PANTS); P(10, 22, 3, 8 - ra, PANTS);
+    P(4 - la, 30 - la, 4, 2, SHOE); P(10 + ra, 30 - ra, 4, 2, SHOE);
+    // blazer, shirt and arms
+    P(2, 12, 14, 10, BLZ); P(6, 12, 6, 9, '#f7f7f4'); P(8, 12, 2, 2, SKIN);
+    P(6, 12, 1, 5, BLZ_L); P(11, 12, 1, 5, BLZ_L); P(6, 19, 6, 3, BLZ); P(9, 19, 1, 1, '#c9ced6');
+    P(0, 13, 2, 8, BLZ); P(0, 21, 2, 2, SKIN);
+    if (wave) { P(16, 6, 2, 8, BLZ); P(16, 4, 2, 2, SKIN); } else { P(16, 13, 2, 8, BLZ); P(16, 21, 2, 2, SKIN); }
+    // head
+    P(7, 11, 4, 1, SKIN); P(4, 3, 10, 8, SKIN); P(3, 5, 1, 3, SKIN); P(14, 5, 1, 3, SKIN);
+    P(4, 2, 1, 4, SIDE); P(13, 2, 1, 4, SIDE);                                   // short faded sides
+    P(5, 0, 8, 3, HAIR); P(6, -1, 7, 1, HAIR); P(9, -2, 4, 1, HAIR_D); P(5, 2, 9, 1, HAIR_D);   // swept-up top
+    P(6, 5, 2, 1, HAIR_D); P(10, 5, 2, 1, HAIR_D);                               // brows
+    P(6, 6, 2, 1, '#3b5a78'); P(10, 6, 2, 1, '#3b5a78');                         // eyes
+    P(8, 7, 2, 1, '#e3a98a');                                                    // nose
+    P(6, 8, 6, 1, '#7a5236'); P(7, 9, 4, 1, '#ffffff'); P(8, 10, 2, 1, '#7a5236');   // mustache, smile, goatee
+  }
+  const drawJYCached = (x, y, f, wave) => {
+    const sp = cached('jy' + f + wave, () => outlined(paint(56, 84, () => drawJY(10, 14, f, wave)), [['rgba(15,36,57,.7)', 1]]));
+    ctx.drawImage(sp.c, Math.round(x - 10 - sp.pad), Math.round(y - 14 - sp.pad));
+  };
+  // The I.T. guys (Level 3), from their photo: one with dark brown hair and a mustache, one with
+  // ginger hair and a full ginger beard, both in dark polos.
+  function drawTech(x, y, f, wave, o) {
+    const P = (cx, cy, w, h, c) => R(x + cx * 2, y + cy * 2, w * 2, h * 2, c);
+    const la = f === 1 ? 1 : 0, ra = f === 2 ? 1 : 0;
+    P(5, 21, 3, 9 - la, o.pants); P(10, 21, 3, 9 - ra, o.pants);
+    P(4 - la, 30 - la, 4, 2, '#2b2b2b'); P(10 + ra, 30 - ra, 4, 2, '#2b2b2b');
+    P(3, 12, 12, 10, o.shirt); P(7, 12, 4, 2, shade(o.shirt, 0.25)); P(8, 12, 2, 3, shade(o.shirt, -0.3));   // polo collar and placket
+    P(1, 13, 2, 7, o.shirt); P(1, 20, 2, 2, o.skin);
+    if (wave) { P(15, 6, 2, 7, o.shirt); P(15, 4, 2, 2, o.skin); } else { P(15, 13, 2, 7, o.shirt); P(15, 20, 2, 2, o.skin); }
+    P(7, 11, 4, 1, o.skin); P(4, 3, 10, 8, o.skin); P(3, 5, 1, 3, o.skin); P(14, 5, 1, 3, o.skin);
+    P(4, 1, 10, 2, o.hair); P(5, 0, 8, 1, o.hair); P(4, 3, 1, 2, o.hair); P(13, 3, 1, 2, o.hair);
+    if (o.messy) { P(3, 2, 1, 2, o.hair); P(12, -1, 2, 1, o.hair); P(6, -1, 2, 1, o.hair); }
+    P(6, 5, 2, 1, shade(o.hair, -0.3)); P(10, 5, 2, 1, shade(o.hair, -0.3));
+    P(6, 6, 2, 1, o.eyes); P(10, 6, 2, 1, o.eyes); P(8, 7, 2, 1, shade(o.skin, -0.12));
+    if (o.beard) { P(4, 8, 10, 4, o.beard); P(5, 12, 8, 1, o.beard); P(7, 13, 4, 1, o.beard); P(7, 9, 4, 1, '#ffffff'); }
+    else { P(6, 8, 6, 1, o.stache); P(7, 9, 4, 1, '#ffffff'); }
+  }
+  const TECH_A = { skin: '#e3b590', hair: '#3a2418', stache: '#4a2e1c', eyes: '#3a2a20', shirt: '#2f3236', pants: '#3b4f6b', messy: true };
+  const TECH_B = { skin: '#f3c9ad', hair: '#c0612b', beard: '#b4521f', eyes: '#4f7d78', shirt: '#26292d', pants: '#45474b' };
+  const drawTechsCached = (x, y, f, wave) => {
+    const sp = cached('it' + f + wave, () => outlined(paint(100, 84, () => { drawTech(10, 14, f, false, TECH_A); drawTech(54, 14, f ? 3 - f : 0, wave, TECH_B); }), [['rgba(15,36,57,.7)', 1]]));
+    ctx.drawImage(sp.c, Math.round(x - 10 - sp.pad), Math.round(y - 14 - sp.pad));
+  };
+  const TECH_H = 62;
+
+  const JY_H = 64, ALUMNI_STOP = 420, DOOR_X = 250;
+
+  /* ---------- End-of-level scenes: the campus slows to a stop and someone has something to say ---------- */
+  const THISTLE_LINE = 'You have passed my test, but I need help, can you find Jonathan Young to help me fundraise for a new pasture?';
+  const JY_LINE2 = 'Oh, you need fundraising to help Thistle have a new pasture? I would help, but my computer is broken. Can you find the I.T. guys?';
+  const TYPE = 1.6;
+  const IT_LINE2 = 'Oh, Jonathan needs help with his computer? I thought it would be Alana. OK, let’s go help!';          // frames per letter
   function startEnding() {
-    ending = { t: 0, x: W + 40, arrived: 0, done: false };
     flash = ''; flashFor = 0;
-    overlay.querySelector('.gameMsg').textContent = 'Thistle has something to say…';
+    const base = { level, t: 0, arrived: 0, li: 0, ls: 0, done: false };
+    if (level === 3) {
+      ending = { ...base, who: 'it', speaker: 'ALEJANDRO & TYLER', x: W + 30, stopX: 410, lines: ['Hi ' + playerName() + ', what can we do to help?', IT_LINE2] };
+      overlay.querySelector('.gameMsg').textContent = 'There are the I.T. guys…';
+    } else if (level === 1) {
+      ending = { ...base, who: 'thistle', speaker: 'THISTLE', x: W + 40, stopX: 470, lines: [THISTLE_LINE] };
+      overlay.querySelector('.gameMsg').textContent = 'Thistle has something to say…';
+    } else {
+      buildings = buildings.filter(b => b.x < W);
+      const lastB = buildings[buildings.length - 1], end = lastB ? lastB.x + BLDG[lastB.type].w : 0;
+      const alumni = { type: 'alumni', x: Math.max(W + 40, end + 60) }; buildings.push(alumni);
+      ending = { ...base, who: 'jy', speaker: 'JONATHAN YOUNG', bldg: alumni, out: false, x: 0, stopX: 430, lines: ['Hi ' + playerName() + ', what can I do to help?', JY_LINE2] };
+      overlay.querySelector('.gameMsg').textContent = 'There’s the Alumni Center…';
+    }
   }
   function stepEnding() {
     const e = ending; e.t++;
-    speed = Math.max(0, speed - 0.12);
-    if (!e.arrived) { e.x -= 3 + speed * 0.4; if (e.x <= THISTLE_STOP) { e.x = THISTLE_STOP; e.arrived = e.t; } }
-    else if (!e.done && e.t - e.arrived > END_LINE.length * TYPE + 90) finishLevel();
+    if (e.who === 'thistle' || e.who === 'it') {
+      speed = Math.max(0, speed - 0.12);
+      if (e.who === 'it' && e.done) e.x -= 2.2;   // off they go to help Jonathan
+      else if (!e.arrived) { e.x -= (e.who === 'it' ? 2 : 3) + speed * 0.4; if (e.x <= e.stopX) { e.x = e.stopX; e.arrived = e.ls = e.t; } }
+    } else {
+      // slow down so the Alumni Center stops right in front of you, then Jonathan walks out to meet you
+      const gap = e.bldg.x - ALUMNI_STOP;
+      speed = gap <= 0.5 ? 0 : Math.min(speed, Math.max(0.6, gap / 10));
+      if (!speed && !e.out) { e.out = true; e.x = e.bldg.x + DOOR_X; }
+      if (e.out && !e.arrived) { e.x -= 1.6; if (e.x <= e.stopX) { e.x = e.stopX; e.arrived = e.ls = e.t; } }
+    }
+    if (e.arrived && !e.done && e.t - e.ls > e.lines[e.li].length * TYPE + 100) {
+      if (e.li < e.lines.length - 1) { e.li++; e.ls = e.t; } else finishLevel();
+    }
   }
   function finishLevel() {
-    ending.done = true;
-    try { if (+(localStorage.getItem(LEVEL_KEY) || 1) < 2) localStorage.setItem(LEVEL_KEY, '2'); } catch (e) { /* storage blocked */ }
-    if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) { /* storage blocked */ } }
-    overlay.querySelector('.gameMsg').textContent = 'Level 1 complete! Levels 2 and 3 are coming soon. ' +
-      (triesLeft() ? 'Press Space or tap to play again (' + triesText() + ').' : 'Come back tomorrow to play again.');
+    const e = ending; e.done = true; e.li = e.lines.length - 1; e.ls = -1e6;
+    unlock(e.level + 1); syncLevels();
+    if (score() > best) { best = score(); try { localStorage.setItem(BEST_KEY, String(best)); } catch (err) { /* storage blocked */ } }
+    const next = e.level < MAX_LEVEL ? 'Press Space or tap to go on to Level ' + (e.level + 1) + '.' : 'You finished Aggie Dash! That’s the end for now. Press Space or tap to play Level ' + e.level + ' again.';
+    overlay.querySelector('.gameMsg').textContent = 'Level ' + e.level + ' complete! ' + (triesLeft() ? next + ' (' + triesText() + ')' : 'Come back tomorrow to keep playing.');
   }
   function wrap(str, maxW) {
     const lines = []; let line = '';
@@ -406,25 +538,42 @@
   function roundBox(x, y, w, h, r) {
     ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
-  function drawEnding() {
-    const e = ending;
-    const hop = e.arrived ? -Math.abs(Math.sin(e.t / 9)) * (e.done ? 2 : 4) : -Math.abs(Math.sin(e.t / 5)) * 6;
-    drawObstacle({ kind: THISTLE, x: e.x }, GROUND - THISTLE.h + hop, e.arrived ? 0 : Math.floor(e.t / 6) % 2);
-    if (!e.arrived) return;
-    // speech bubble, typed out a letter at a time
-    const FONT = '700 16px system-ui, sans-serif', bx = 230, by = 36, bw = 440;
-    ctx.font = FONT; const lines = wrap(END_LINE, bw - 36), bh = 40 + lines.length * 22;
-    const tipX = e.x + 26, tipY = GROUND - THISTLE.h + hop + 4;
+  function bubble(speaker, line, allLines, tipX, tipY, chars, bx = 210, bw = 470) {
+    const FONT = '700 16px system-ui, sans-serif', by = 34;
+    ctx.font = FONT;
+    const rows = Math.max(...allLines.map(l => wrap(l, bw - 36).length)), bh = 40 + rows * 22, lines = wrap(line, bw - 36);
     roundBox(bx, by, bw, bh, 14); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = NAVY; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(tipX - 4, by + bh - 2); ctx.lineTo(tipX + 22, by + bh - 2); ctx.lineTo(tipX, tipY); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
-    ctx.beginPath(); ctx.moveTo(tipX - 4, by + bh + 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tipX + 22, by + bh + 1); ctx.stroke();
-    text('THISTLE', bx + 18, by + 22, '900 12px system-ui, sans-serif', ACCENT, 'left');
-    let left = Math.min(END_LINE.length, Math.floor((e.t - e.arrived) / TYPE));
+    const tb = Math.min(Math.max(tipX - 4, bx + 20), bx + bw - 46);   // where the tail leaves the bubble
+    ctx.beginPath(); ctx.moveTo(tb, by + bh - 2); ctx.lineTo(tb + 26, by + bh - 2); ctx.lineTo(tipX, tipY); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tb, by + bh + 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tb + 26, by + bh + 1); ctx.stroke();
+    text(speaker, bx + 18, by + 22, '900 12px system-ui, sans-serif', ACCENT, 'left');
+    let left = chars;
     lines.forEach((ln, i) => { const show = ln.slice(0, Math.max(0, left)); left -= ln.length + 1; if (show) text(show, bx + 18, by + 44 + i * 22, FONT, NAVY, 'left'); });
+  }
+  function drawEnding() {
+    const e = ending, talking = e.arrived && !e.done;
+    let tipX, tipY;
+    if (e.who === 'thistle') {
+      const hop = e.arrived ? -Math.abs(Math.sin(e.t / 9)) * (e.done ? 2 : 4) : -Math.abs(Math.sin(e.t / 5)) * 6;
+      drawObstacle({ kind: THISTLE, x: e.x }, GROUND - THISTLE.h + hop, e.arrived ? 0 : Math.floor(e.t / 6) % 2);
+      tipX = e.x + 26; tipY = GROUND - THISTLE.h + hop + 4;
+    } else if (e.who === 'it') {
+      const walking = !e.arrived || e.done;
+      drawTechsCached(e.x, GROUND - TECH_H, walking ? 1 + Math.floor(e.t / 8) % 2 : 0, talking && e.li === 0 && Math.floor(e.t / 14) % 2 === 0);
+      tipX = e.x + 18; tipY = GROUND - TECH_H - 8;
+    } else {
+      if (!e.out) return;
+      drawJYCached(e.x, GROUND - JY_H, e.arrived ? 0 : 1 + Math.floor(e.t / 8) % 2, talking && e.li === 0 && Math.floor(e.t / 14) % 2 === 0);
+      tipX = e.x + 14; tipY = GROUND - JY_H - 8;
+    }
+    if (!e.arrived) return;
+    const line = e.lines[e.li];
+    if (!(e.who === 'it' && e.done)) bubble(e.speaker, line, e.lines, tipX, tipY, Math.min(line.length, Math.floor((e.t - e.ls) / TYPE)), ...(e.who === 'jy' ? [16, 420] : []));
     if (e.done) {
-      roundBox(24, 150, 236, 62, 10); ctx.fillStyle = '#1d6b3e'; ctx.fill();
-      text('LEVEL 1 COMPLETE!', 142, 176, '900 18px system-ui, sans-serif', '#fff');
-      text('Levels 2 and 3 coming soon', 142, 198, '700 13px system-ui, sans-serif', '#d7f5e3');
+      roundBox(24, 178, 236, 62, 10); ctx.fillStyle = '#1d6b3e'; ctx.fill();
+      const last = e.level === MAX_LEVEL;
+      text(last ? 'THE END… FOR NOW!' : 'LEVEL ' + e.level + ' COMPLETE!', 142, 204, '900 18px system-ui, sans-serif', '#fff');
+      text(last ? 'You beat all 3 levels!' : 'Press Space for Level ' + (e.level + 1), 142, 226, '700 13px system-ui, sans-serif', '#d7f5e3');
     }
   }
 
@@ -432,7 +581,7 @@
     t++;
     if (flashFor > 0) flashFor--;
     if (!started || over) return;
-    if (ending) stepEnding(); else speed = Math.min(14, 6 + dist / 1000);
+    if (ending) stepEnding(); else speed = Math.min(14, LEVELS[level].start + dist / 1000);
     dist += speed;
     const h = player.duck && player.onGround ? 30 : 52;
     player.vy += player.duck && !player.onGround ? 1.6 : 0.65;
@@ -440,11 +589,13 @@
     if (player.y >= GROUND - h) { player.y = GROUND - h; player.vy = 0; player.onGround = true; }
     if (!ending) {
     // boss: a warning first, then Thistle charges once the sidewalk is clear
-    if (!boss && !warning && score() >= nextBossAt) warning = 110;
+    if (level === 1 && !boss && !warning && score() >= nextBossAt) warning = 110;
+    if (level > 1 && score() >= LEVELS[level].goal) approaching = true;   // stop sending obstacles; the end of the level is next
     if (warning > 0) { warning--; if (warning === 0) { boss = { kind: THISTLE, x: W + 30, y: GROUND - THISTLE.h, passed: false }; nextBossAt += BOSS_EVERY; } }
-    else if (!boss && --spawnIn <= 0) spawn();
+    else if (!boss && !approaching && --spawnIn <= 0) spawn();
     obstacles.forEach(o => { o.x -= speed; });
     obstacles = obstacles.filter(o => o.x > -80);
+    if (approaching && !obstacles.length) startEnding();
     if (boss) {
       boss.x -= speed * 1.3 + 1.5;
       boss.hop = -Math.abs(Math.sin(t / 7)) * 8;
@@ -458,7 +609,7 @@
     buildings = buildings.filter(b => b.x + BLDG[b.type].w > -40);
     const lastB = buildings[buildings.length - 1];
     const end = lastB ? lastB.x + BLDG[lastB.type].w : 0;
-    if (end < W + 100) { const type = CYCLE[nextBuilding++ % CYCLE.length]; buildings.push({ type, x: end + 70 + Math.random() * 70 }); }
+    if (end < W + 100 && !(ending && ending.level === 2)) { const type = CYCLE[nextBuilding++ % CYCLE.length]; buildings.push({ type, x: end + 70 + Math.random() * 70 }); }
     if (ending) return;
     // collisions, with boxes trimmed a little so it feels fair
     const ducking = player.duck && player.onGround, pw = ducking ? 40 : 24, px = player.x + (ducking ? 2 : 4);
@@ -515,11 +666,11 @@
     if (ending) drawEnding();
     const ducking = player.duck && player.onGround;
     drawCallerCached(player.x, player.y, ducking, player.onGround && started && !over && !(ending && speed < 0.5) ? f : 0, !player.onGround);
-    if (!ending) {   // Level 1 progress toward Thistle
-      text('LEVEL 1', 14, 24, '900 14px system-ui, sans-serif', NAVY, 'left');
-      R(80, 14, 150, 11, 'rgba(255,255,255,.8)'); R(80, 14, 150 * Math.min(1, score() / BOSS_FIRST), 11, ACCENT);
+    if (!ending) {   // progress toward the end of the level
+      text('LEVEL ' + level, 14, 24, '900 14px system-ui, sans-serif', NAVY, 'left');
+      R(80, 14, 150, 11, 'rgba(255,255,255,.8)'); R(80, 14, 150 * Math.min(1, score() / LEVELS[level].goal), 11, ACCENT);
       ctx.strokeStyle = NAVY; ctx.lineWidth = 1.5; ctx.strokeRect(80.5, 14.5, 150, 11);
-      text('Thistle', 238, 24, '800 12px system-ui, sans-serif', NAVY, 'left');
+      text(LEVELS[level].goalLabel, 238, 24, '800 12px system-ui, sans-serif', NAVY, 'left');
     }
     text('Best ' + String(best).padStart(5, '0') + '    Score ' + String(score()).padStart(5, '0'), W - 14, 24, '800 15px system-ui, sans-serif', NAVY, 'right');
     if (warning > 0 && Math.floor(warning / 10) % 2 === 0) {
@@ -528,7 +679,7 @@
     if (flashFor > 0) { R(W / 2 - 150, 40, 300, 36, '#1d6b3e'); text(flash, W / 2, 64, '900 17px system-ui, sans-serif', '#fff'); }
     if (!started) {
       R(W / 2 - 10, 34, 420, 62, '#ffffffe6');
-      text('Your shift starts at the ACE call center!', W / 2 + 200, 60, '800 18px system-ui, sans-serif', NAVY);
+      text(LEVELS[level].intro, W / 2 + 200, 60, '800 18px system-ui, sans-serif', NAVY);
       text(triesLeft() ? 'Press Space or tap to head out across campus. (' + triesText() + ')' : 'Out of tries for today. Come back tomorrow!', W / 2 + 200, 84, '600 14px system-ui, sans-serif', triesLeft() ? '#33475b' : '#a3362b');
     }
     if (over) { R(W / 2 - 130, 96, 260, 46, '#ffffffe6'); text('CALL DROPPED', W / 2, 128, '900 24px system-ui, sans-serif', '#a3362b'); }
@@ -608,6 +759,7 @@
     overlay.className = 'gameOverlay';
     overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'Aggie Dash, a secret game');
     overlay.innerHTML = '<div class="gameBox"><div class="gameHead"><strong>🎧 Aggie Dash</strong><span class="gameBtns">' +
+      '<span class="gameLevels" role="group" aria-label="Level"></span>' +
       '<button type="button" class="control gameCustom" aria-expanded="false">👕 Customize</button>' +
       '<button type="button" class="control gameClose">Close (Esc)</button></span></div>' +
       '<canvas class="gameCanvas" width="' + W + '" height="' + H + '"></canvas>' +
@@ -629,9 +781,9 @@
   }
   function open() {
     if (!overlay) build();
-    overlay.hidden = false; reset(); started = false;
+    overlay.hidden = false; level = unlocked(); reset(); started = false; syncLevels();
     if (panelOpen) togglePanel(false);
-    overlay.querySelector('.gameMsg').textContent = triesLeft() ? 'You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + '). Jump: Space, ↑ or tap. Duck: ↓. Outrun Thistle to finish Level 1!' : OUT_MSG;
+    overlay.querySelector('.gameMsg').textContent = introMsg();
     running = true; last = 0; acc = 0; raf = requestAnimationFrame(loop);
     overlay.querySelector('.gameClose').focus();
   }

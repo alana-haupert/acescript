@@ -528,3 +528,6 @@ header{flex-wrap:wrap;row-gap:10px}
 .gameSwatch{width:28px;height:28px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #b8c4cc;cursor:pointer;padding:0}
 .gameSwatch[aria-pressed=true]{box-shadow:0 0 0 3px var(--navy)}
 @media(max-width:640px){.gamePanel{grid-template-columns:1fr}.gamePreviewWrap{flex-direction:row;flex-wrap:wrap;justify-content:center}.gameBox canvas.gamePreview{width:96px;height:148px}.gameHead{flex-wrap:wrap;gap:8px}.gameHead strong{font-size:16px}.gameBtns .control{padding:6px 10px;font-size:14px}.gameRow{grid-template-columns:1fr}}
+.gameLevels{display:flex;gap:6px;flex-wrap:wrap}
+.gameLvl[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.gameLvl:disabled{opacity:.55;cursor:not-allowed}
