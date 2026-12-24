@@ -412,12 +412,13 @@
   const introMsg = () => triesLeft() ? 'Level ' + level + '. ' + (unlimited() ? 'You have unlimited tries.' : 'You get ' + TRIES_PER_DAY + ' tries a day (' + triesText() + ').') + ' Jump: Space, ↑ or tap. Duck: ↓. ' + LEVELS[level].tip : OUT_MSG;
   function syncLevels() {
     const box = overlay && overlay.querySelector('.gameLevels'); if (!box) return;
+    // Only the levels a player has reached are shown, so nobody knows how many there are until they get there.
     const top = unlocked();
-    box.replaceChildren(...Array.from({ length: MAX_LEVEL }, (_, i) => {
+    box.hidden = top < 2;
+    box.replaceChildren(...Array.from({ length: top }, (_, i) => {
       const n = i + 1, b = document.createElement('button');
-      b.type = 'button'; b.className = 'control gameLvl'; b.textContent = n > top ? '🔒 Level ' + n : 'Level ' + n;
-      b.disabled = n > top; b.setAttribute('aria-pressed', String(n === level));
-      if (n > top) b.title = 'Finish Level ' + (n - 1) + ' to unlock';
+      b.type = 'button'; b.className = 'control gameLvl'; b.textContent = 'Level ' + n;
+      b.setAttribute('aria-pressed', String(n === level));
       b.onclick = () => { level = n; if (panelOpen) togglePanel(false); reset(); started = false; overlay.querySelector('.gameMsg').textContent = introMsg(); syncLevels(); canvas.focus && b.blur(); };
       return b;
     }));
@@ -782,7 +783,7 @@
     roundBox(24, 178, 236, 62, 10); ctx.fillStyle = '#1d6b3e'; ctx.fill();
     const last = e.level === MAX_LEVEL;
     text(last ? 'THE END… FOR NOW!' : 'LEVEL ' + e.level + ' COMPLETE!', 142, 204, '900 18px system-ui, sans-serif', '#fff');
-    text(last ? 'You beat all ' + MAX_LEVEL + ' levels!' : 'Press Space for Level ' + (e.level + 1), 142, 226, '700 13px system-ui, sans-serif', '#d7f5e3');
+    text(last ? 'You beat every level so far!' : 'Press Space for Level ' + (e.level + 1), 142, 226, '700 13px system-ui, sans-serif', '#d7f5e3');
   }
 
   function step() {
@@ -1007,7 +1008,7 @@
         const li = document.createElement('li'); if (r.is_me) li.className = 'me';
         const cell = (cls, txt) => { const sp = document.createElement('span'); sp.className = cls; sp.textContent = txt; return sp; };
         li.append(cell('place', r.place <= 3 ? ['🥇', '🥈', '🥉'][r.place - 1] : '#' + r.place), cell('who', r.player + (r.is_me ? ' (you)' : '')),
-          cell('lvls', r.levels + (r.levels === 1 ? ' level' : ' levels')), cell('pts', Number(r.total).toLocaleString()), cell('coins', '🪙 ' + r.coins));
+          cell('pts', Number(r.total).toLocaleString()), cell('coins', '🪙 ' + r.coins));
         return li;
       }));
     } catch (err) { note('The leaderboard couldn’t load. Please try again in a moment.'); }
