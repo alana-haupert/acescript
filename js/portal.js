@@ -2226,6 +2226,94 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     if (!db || !me) return;
     toFillShifts();
     loadMyTimeOff();
+    loadMyAvailability();
+  }
+
+  /* ---------- Availability ---------- */
+  // The questionnaire follows the regular weekly schedule: one box per shift each day has.
+  function avShifts() {
+    const days = (data('schedule')?.days || []).filter(d => d.sessions.length);
+    const order = l => { const i = STD_SHIFTS.findIndex(x => shiftPart(x.label) === shiftPart(l)); return i < 0 ? STD_SHIFTS.length : i; };
+    const labels = [];
+    days.forEach(d => d.sessions.forEach(s => { const l = (s.label || 'Shift').trim(); if (!labels.some(x => shiftPart(x) === shiftPart(l))) labels.push(l); }));
+    labels.sort((a, b) => order(a) - order(b));
+    return { labels, days: days.map(d => ({ day: d.day, cells: labels.map(l => { const s = d.sessions.find(x => shiftPart(x.label || 'Shift') === shiftPart(l)); return s ? { key: d.day + '|' + l, time: s.time } : null; }) })) };
+  }
+  // A day-by-shift table; cell(c, day) fills each cell that has a shift.
+  function avTable(cell) {
+    const { labels, days } = avShifts();
+    if (!days.length) return el('p', 'emptyNote', 'The schedule has no shifts yet.');
+    const t = el('table', 'avTable');
+    const hr = el('tr'); hr.append(el('th', null, ''), ...labels.map(l => el('th', null, l)));
+    const head = el('thead'); head.append(hr);
+    const body = el('tbody');
+    days.forEach(d => {
+      const tr = el('tr'); const th = el('th', null, d.day); th.scope = 'row'; tr.append(th);
+      d.cells.forEach(c => { const td = el('td'); if (c) cell(td, c, d.day); else { td.className = 'none'; td.textContent = '—'; } tr.append(td); });
+      body.append(tr);
+    });
+    t.append(head, body);
+    const wrap = el('div', 'avWrap'); wrap.append(t);
+    return wrap;
+  }
+  let avMine = null;
+  async function loadMyAvailability() {
+    if (!db || !me) return;
+    const { data: row, error } = await db.from('ace_availability').select('slots,notes,updated_at').eq('user_id', me.id).maybeSingle();
+    if (error) { $('avStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not load your availability.'; }
+    avMine = row || { slots: [], notes: '' };
+    const has = new Set(avMine.slots || []);
+    $('avGrid').replaceChildren(avTable((td, c, day) => {
+      const lab = el('label', 'avBox');
+      const box = el('input'); box.type = 'checkbox'; box.value = c.key; box.checked = has.has(c.key);
+      box.setAttribute('aria-label', day + ' ' + c.key.split('|')[1] + (c.time ? ', ' + c.time : ''));
+      lab.append(box, el('span', null, c.time || 'Available'));
+      td.append(lab);
+    }));
+    $('avNotes').value = avMine.notes || '';
+    $('avUpdated').textContent = row?.updated_at ? 'Last saved ' + new Date(row.updated_at).toLocaleString() + '. Change it any time your availability changes.' : 'Let us know when you can work. Update it any time your schedule changes (a new semester, a new job, classes).';
+  }
+  $('avSave').onclick = async () => {
+    if (!db || !me) return;
+    const slots = [...$('avGrid').querySelectorAll('input:checked')].map(b => b.value);
+    const notes = $('avNotes').value.trim();
+    $('avStatus').textContent = 'Saving…';
+    const { error } = await db.from('ace_availability').upsert({ user_id: me.id, slots, notes }, { onConflict: 'user_id' });
+    if (error) { $('avStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not save: ' + error.message; return; }
+    $('avStatus').textContent = 'Saved. Your supervisor can see it now.';
+    loadMyAvailability();
+  };
+
+  // Supervisors: who is available for each shift, plus everyone's comments.
+  async function loadAvailability() {
+    if (!supervisor || !db) return;
+    const [{ data: rows, error }, { data: staff }] = await Promise.all([
+      db.from('ace_availability').select('user_id,slots,notes,updated_at'),
+      db.from('ace_staff').select('user_id,name,email,role')]);
+    if (error) { $('avListStatus').textContent = notSetUp(error) ? 'Availability isn’t set up in the database yet.' : 'Could not load availability: ' + error.message; return; }
+    $('avListStatus').textContent = '';
+    const people = new Map((staff || []).map(p => [p.user_id, p]));
+    const nameOf = id => { const p = people.get(id); return (p?.name || '').trim() || (p?.email || '').split('@')[0] || 'Someone'; };
+    const list = (rows || []).map(r => ({ ...r, name: nameOf(r.user_id) })).sort((a, b) => a.name.localeCompare(b.name));
+    $('avSummary').replaceChildren(avTable((td, c) => {
+      const who = list.filter(r => (r.slots || []).includes(c.key)).map(r => r.name);
+      td.append(el('div', 'avTime', c.time || ''), el('div', 'avCount', who.length + ' available'));
+      if (who.length) td.append(el('div', 'avNames', who.join(', ')));
+    }));
+    const missing = (staff || []).filter(p => p.role !== 'supervisor' && !list.some(r => r.user_id === p.user_id)).map(p => nameOf(p.user_id)).sort();
+    const out = [];
+    if (list.length) {
+      const ul = el('ul', 'avPeopleList');
+      list.forEach(r => {
+        const li = el('li');
+        li.append(el('strong', null, r.name), el('span', 'hint', ' · ' + (r.slots || []).length + ' shift' + ((r.slots || []).length === 1 ? '' : 's') + ' · updated ' + new Date(r.updated_at).toLocaleDateString()));
+        if (r.notes) li.append(el('p', 'avNote', r.notes));
+        ul.append(li);
+      });
+      out.push(el('h3', null, 'Responses and comments'), ul);
+    } else out.push(el('p', 'emptyNote', 'No one has filled in their availability yet.'));
+    if (missing.length) out.push(el('p', 'hint', 'Haven’t answered yet: ' + missing.join(', ')));
+    $('avPeople').replaceChildren(...out);
   }
 
   // Supervisors
@@ -2302,7 +2390,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     if (key === 'timeoff') renderTimeOffPage();
     if (key === 'training') renderLinks();
     if (key === 'schedule' && canSeeMarks()) { Object.keys(schedAtt).forEach(k => delete schedAtt[k]); renderSchedule(); }
-    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); loadTimeOff(); loadAttendance(); }
+    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); loadTimeOff(); loadAvailability(); loadAttendance(); }
   };
 
   async function start() {

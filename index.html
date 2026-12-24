@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226b">
+<link rel="stylesheet" href="css/style.css?v=20261226c">
 </head>
 <body>
 <header>
@@ -14,7 +14,7 @@
     <span class="brandText"><strong>Alumni Call Center for Engagement</strong><small>Caller Portal</small></span>
   </a>
   <div class="headRight" id="headRight" hidden>
-    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift report</a><a href="#notes" id="navNotes" class="leadOnly" hidden>Notes</a><a href="#timeoff" id="navTimeOff">Time off <span class="navBadge" id="toNavBadge" hidden></span></a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
+    <nav class="topNav" aria-label="Site"><a href="#home" id="navHome">Home</a><a href="#call" id="navCall">Calling guide</a><a href="#schedule" id="navSched">Schedule</a><a href="#campaigns" id="navCamp">Campaigns</a><a href="#training" id="navLinks">Training</a><a href="#report" id="navReport" class="leadOnly" hidden>Shift report</a><a href="#notes" id="navNotes" class="leadOnly" hidden>Notes</a><a href="#timeoff" id="navTimeOff">Time Off/Availability <span class="navBadge" id="toNavBadge" hidden></span></a><a href="#supervisor" id="navSup" hidden>Supervisor tools</a></nav>
     <div class="who"><span id="whoName"></span><button class="linkBtn light" id="signOutTop" type="button">Sign out</button></div>
   </div>
 </header>
@@ -278,13 +278,14 @@
 <section id="timeoffView" class="sitePage" hidden aria-labelledby="toTitle">
   <div class="adminHead">
     <div>
-      <div class="eyebrow">Time off</div>
-      <h1 id="toTitle">Request time off</h1>
-      <p class="hint">Ask for a day or shift off. A supervisor will approve or deny it, and you'll see the answer here.</p>
+      <div class="eyebrow">Time Off/Availability</div>
+      <h1 id="toTitle">Time off and availability</h1>
+      <p class="hint">Ask for a day or shift off, and keep your availability up to date. A supervisor will approve or deny time off, and you'll see the answer here.</p>
     </div>
     <a class="control supOnly editLink" href="#supervisor/timeoff" hidden>Review requests →</a>
   </div>
   <div class="card">
+    <h2>Request time off</h2>
     <div class="toGrid">
       <div><label for="toStart">Date</label><input id="toStart" type="date"></div>
       <div><label for="toEnd">Through (optional, for more than one day)</label><input id="toEnd" type="date"></div>
@@ -298,6 +299,18 @@
   <div class="card">
     <h2>Your requests</h2>
     <div id="toMine"></div>
+  </div>
+  <div class="card" id="avCard">
+    <h2>Availability change</h2>
+    <p class="hint" id="avUpdated"></p>
+    <fieldset class="avQuestion">
+      <legend>Which shifts are you available to work? Check every shift that works for you.</legend>
+      <div id="avGrid"></div>
+    </fieldset>
+    <label for="avNotes">Comments about your availability</label>
+    <textarea id="avNotes" class="repNotes" rows="3" maxlength="2000" placeholder="e.g., Not available Tuesdays after March 1; can only work until 7pm on Thursdays"></textarea>
+    <div class="btnRow"><button class="control primary" id="avSave" type="button">Save availability</button></div>
+    <p class="pubStatus" id="avStatus" role="status"></p>
   </div>
 </section>
 
@@ -323,7 +336,7 @@
       <a class="secBtn" href="#supervisor/hours" data-sec="hours"><strong>Weekly hours</strong><span>Hours worked, from shift reports</span></a>
       <a class="secBtn" href="#supervisor/attendance" data-sec="attendance"><strong>Attendance</strong><span>Absences and late arrivals</span></a>
       <a class="secBtn" href="#supervisor/notes" data-sec="notes"><strong>Notes from leads <span class="repBadge" id="noteBadge" hidden></span></strong><span>Notes leads send you</span></a>
-      <a class="secBtn" href="#supervisor/timeoff" data-sec="timeoff"><strong>Time off requests <span class="repBadge" id="toBadge" hidden></span></strong><span>Approve or deny requests</span></a>
+      <a class="secBtn" href="#supervisor/timeoff" data-sec="timeoff"><strong>Time off &amp; availability <span class="repBadge" id="toBadge" hidden></span></strong><span>Approve requests, see who can work when</span></a>
       <a class="secBtn" href="#supervisor/people" data-sec="people"><strong>People</strong><span>Accounts, roles and starting password</span></a>
     </nav>
     <div class="draftBar" id="draftBar" hidden>
@@ -591,6 +604,13 @@
         <p class="pubStatus" id="toListStatus" role="status"></p>
       </div>
       <div id="toList"></div>
+      <div class="card">
+        <h2>Availability</h2>
+        <p class="hint">What callers and leads said they can work. Each shift lists who is available; their comments are below.</p>
+        <p class="pubStatus" id="avListStatus" role="status"></p>
+        <div id="avSummary"></div>
+        <div id="avPeople"></div>
+      </div>
     </div>
 
     <div class="secPanel" id="tabPeople" hidden>
@@ -627,11 +647,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226b"></script>
-<script src="js/script-default.js?v=20261226b"></script>
-<script src="js/app.js?v=20261226b"></script>
-<script src="js/planned-giving-default.js?v=20261226b"></script>
-<script src="js/portal.js?v=20261226b"></script>
-<script src="js/game.js?v=20261226b"></script>
+<script src="js/config.js?v=20261226c"></script>
+<script src="js/script-default.js?v=20261226c"></script>
+<script src="js/app.js?v=20261226c"></script>
+<script src="js/planned-giving-default.js?v=20261226c"></script>
+<script src="js/portal.js?v=20261226c"></script>
+<script src="js/game.js?v=20261226c"></script>
 </body>
 </html>
