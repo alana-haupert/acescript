@@ -1606,6 +1606,8 @@
   $('addCamp').onclick = () => {
     drafts.campaigns.campaigns.push({ id: newId(), name: '', start: '', end: '', goalDollars: '', goalDonors: '', firstAsk: '', secondAsk: '', overview: '', audience: '', funds: [], links: [] });
     markDirtyKey('campaigns'); renderCampaignEditor();
+    const card = $('campEdit').lastElementChild;   // the button is at the top, so take them to the new campaign
+    if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); const inp = card.querySelector('input'); if (inp) inp.focus({ preventScroll: true }); }
   };
 
   function renderPlannedEditor() {
