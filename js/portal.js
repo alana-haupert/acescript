@@ -22,7 +22,9 @@
       text: 'Start in Learn Blue (USU Absorb). Sign in and finish any training assigned to you there before moving on.', note: '' },
     { id: 'callermax', title: 'Complete your CallerMax training', url: 'https://learning.callermax.com/', button: 'Open CallerMax Learning',
       text: 'Once your Learn Blue training is done, complete your caller training in CallerMax Learning.',
-      note: 'CallerMax training is renewed at the beginning of each semester, so you’ll complete it again at the start of every new semester.' }
+      note: 'CallerMax training is renewed at the beginning of each semester, so you’ll complete it again at the start of every new semester.' },
+    { id: 'binder', binder: true, title: 'Review the training binder', button: 'Open training binder (PDF)',
+      text: 'Read through the ACE handbook: policies, training, schedule, payroll, attendance and practice for common objections.', note: '' }
   ];
 
   const SCHED_REMINDER = 'Want to pick up an extra shift or change shifts? First, let your lead know. Each shift can have up to 6 people, including the lead.';
@@ -186,7 +188,7 @@
       const src = Array.isArray(d.links) ? d.links : LINKS_DEFAULT;
       const steps = Array.isArray(d.steps) ? d.steps : STEPS_DEFAULT;
       return {
-        steps: steps.filter(isObj).map(s => ({ id: s.id || newId(), title: s.title || '', text: s.text || '', url: s.url || '', button: s.button || '', note: s.note || '' })),
+        steps: steps.filter(isObj).map(s => ({ id: s.id || newId(), title: s.title || '', text: s.text || '', url: s.binder ? '' : s.url || '', button: s.button || '', note: s.note || '', ...(s.binder ? { binder: true } : {}) })),
         links: src.filter(isObj).map(l => ({ id: l.id || newId(), group: l.group || '', title: l.title || '', url: l.url || '', desc: l.desc || '' }))
       };
     }
@@ -347,13 +349,69 @@
 
   /* ---------- Schedule page ---------- */
   // mark (supervisors only): { of(name) -> {cls, tag} | null, noReport: bool }
-  function personChip(text, cls, mark) {
+  function personChip(text, cls, mark, flagAt) {
     const chip = el('span', cls, text);
+    if (flagAt && isMine(entry(text).person)) {   // your own name: click to flag (or unflag) this shift
+      const f = myFlagFor(flagAt.day, flagAt.s);
+      chip.classList.add('mine'); chip.tabIndex = 0; chip.setAttribute('role', 'button');
+      chip.setAttribute('aria-label', (f ? 'Flagged: ' : 'Flag ') + flagAt.day + ' ' + (flagAt.s.label || 'shift') + (f ? '. Open to remove the flag.' : ' as a shift you don’t want'));
+      chip.title = f ? 'You flagged this shift. Click to see or remove the flag.' : 'Click to flag this as a shift you keep getting but don’t want';
+      if (f) chip.append(el('span', 'flagTag', '⚑ Flagged'));
+      chip.onclick = () => flagDialog(flagAt.day, flagAt.s);
+      chip.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flagDialog(flagAt.day, flagAt.s); } };
+    }
     const m = mark && mark.of(text);
     if (m) { chip.classList.add('st-' + m.cls); chip.append(el('span', 'attTag', m.tag)); chip.title = m.title; }
     return chip;
   }
-  function sessionCard(s, who, compact, mark) {
+  /* ---------- Flagging an unwanted repeated shift ---------- */
+  let myFlags = null;   // the signed-in person's open flags
+  const isMine = person => {
+    const p = String(person || '').trim().toLowerCase(); if (!p || !me) return false;
+    const full = (me.name || '').trim().toLowerCase(), first = full.split(' ')[0] || (window.aceMyFirstName ? window.aceMyFirstName().toLowerCase() : '');
+    return p === full || p === first;
+  };
+  const myFlagFor = (day, s) => (myFlags || []).find(f => f.day === day && f.shift === shiftPart(s.label));
+  async function loadMyFlags() {
+    if (!db || !me) return;
+    const { data: rows, error } = await db.from('ace_shift_flags').select('id,day,shift,label,note,created_at').eq('user_id', me.id).is('resolved_at', null);
+    if (error) return;
+    myFlags = rows || [];
+    renderSchedule();
+  }
+  function flagDialog(day, s) {
+    let dlg = $('flagDlg');
+    if (!dlg) { dlg = el('dialog', 'flagDlg'); dlg.id = 'flagDlg'; document.body.append(dlg); }
+    const shiftText = day + ' ' + (s.label || 'shift') + (s.time ? ' (' + s.time + ')' : '');
+    const f = myFlagFor(day, s);
+    const status = el('p', 'pubStatus'); status.setAttribute('role', 'status');
+    const close = smallBtn(f ? 'Close' : 'Cancel', null, () => dlg.close());
+    if (f) {
+      const kids = [el('h2', null, '⚑ Flagged shift'), el('p', null, 'You flagged ' + shiftText + ' on ' + new Date(f.created_at).toLocaleDateString() + ' as a shift you keep getting but would rather not work. Your supervisor sees this when making the schedule.')];
+      if (f.note) kids.push(el('p', 'avNote', '“' + f.note + '”'));
+      const row = el('div', 'btnRow');
+      row.append(smallBtn('Remove flag', 'danger', async () => {
+        const { error } = await db.from('ace_shift_flags').delete().eq('id', f.id);
+        if (error) { status.textContent = 'Could not remove the flag: ' + error.message; return; }
+        dlg.close(); loadMyFlags();
+      }), close);
+      dlg.replaceChildren(...kids, row, status);
+    } else {
+      const lab = el('label', null, 'Anything your supervisor should know? (optional)'); const note = el('textarea'); note.rows = 3; note.maxLength = 500; note.id = 'flagNote'; lab.htmlFor = 'flagNote';
+      note.placeholder = 'e.g., I have class right before and can’t make it on time';
+      const row = el('div', 'btnRow');
+      row.append(smallBtn('⚑ Flag this shift', 'primary', async () => {
+        const { error } = await db.from('ace_shift_flags').insert({ user_id: me.id, day, shift: shiftPart(s.label) || 'shift', label: (s.label || 'Shift') + (s.time ? ' · ' + s.time : ''), note: note.value.trim() });
+        if (error) { status.textContent = /duplicate|unique/i.test(error.message) ? 'You’ve already flagged this shift.' : 'Could not flag it: ' + error.message; return; }
+        dlg.close(); loadMyFlags();
+      }), close);
+      dlg.replaceChildren(el('h2', null, 'Flag this shift?'),
+        el('p', null, 'Is ' + shiftText + ' a shift you keep getting but would rather not work? Flag it and your supervisor will see it when making the schedule. This flags the weekly shift, not just this week.'),
+        lab, note, row, status);
+    }
+    dlg.showModal();
+  }
+  function sessionCard(s, who, compact, mark, day) {
     const card = el('div', 'session');
     const head = el('div', 'sessionHead');
     const label = el('span', 'sessionLabel', s.label || 'Shift');
@@ -364,11 +422,11 @@
     const has = n => who && entry(n).person.toLowerCase() === who.toLowerCase();
     if (s.lead) {
       const lead = el('div', 'leadLine');
-      lead.append(el('span', 'leadTag', 'Lead'), personChip(s.lead, 'person lead' + (has(s.lead) ? ' me' : ''), mark));
+      lead.append(el('span', 'leadTag', 'Lead'), personChip(s.lead, 'person lead' + (has(s.lead) ? ' me' : ''), mark, day && { day, s }));
       card.append(lead);
     }
     const people = el('div', 'people');
-    s.callers.forEach(c => people.append(personChip(c, 'person' + (has(c) ? ' me' : ''), mark)));
+    s.callers.forEach(c => people.append(personChip(c, 'person' + (has(c) ? ' me' : ''), mark, day && { day, s })));
     if (!s.callers.length) people.append(el('span', 'emptyNote', 'No callers listed'));
     if (!compact) card.append(people); else if (s.callers.length) card.append(people);
     if (who && !has(s.lead) && !s.callers.some(has)) card.classList.add('dim');
@@ -383,7 +441,7 @@
     $('wkLabel').textContent = (viewWeek === thisWeek ? 'This week: ' : 'Week of ') + weekRange(viewWeek);
     $('wkTag').hidden = !sched.custom;
     $('wkThis').disabled = viewWeek === thisWeek;
-    $('schedTitle').textContent = sched.title || 'Schedule';
+    $('schedTitle').textContent = 'Schedule';
     const reminder = data('schedule').reminder.trim();
     $('schedReminder').hidden = !reminder;
     $('schedReminderText').textContent = reminder;
@@ -401,6 +459,8 @@
       $('findSummary').textContent = `${sel}: ${list.length} shift${list.length === 1 ? '' : 's'} that week, ${fmtHours(hrs)} hours.`;
     }
     $('findSummary').hidden = !sel;
+    if (me && db && myFlags === null) { myFlags = []; loadMyFlags(); }
+    $('flagHint').hidden = !(me && db && sched.days.some(d => d.sessions.some(s => [s.lead, ...s.callers].filter(Boolean).some(x => isMine(entry(x).person)))));
 
     const today = viewWeek === thisWeek ? todayName() : '';
     const seesMarks = canSeeMarks();
@@ -434,7 +494,7 @@
       name.append(el('strong', null, d.day));
       if (d.day === today) name.append(el('span', 'todayTag', 'Today'));
       const sessions = el('div', 'sessions');
-      d.sessions.forEach(s => sessions.append(sessionCard(s, sel, false, markFor(d, s))));
+      d.sessions.forEach(s => sessions.append(sessionCard(s, sel, false, markFor(d, s), me && db ? d.day : '')));
       if (!d.sessions.length) sessions.append(el('p', 'emptyNote', 'No shifts'));
       if (sel && !sessions.querySelector('.session:not(.dim)')) row.classList.add('dim');
       row.append(name, sessions);
@@ -533,7 +593,7 @@
     const sheet = $('printSheet');
     const head = el('div', 'psHead');
     head.style.background = printColors.header; head.style.color = textOn(printColors.header);
-    const t = el('div'); t.append(el('strong', 'psTitle', sched.title || 'Schedule'), el('span', 'psWeek', 'Week of ' + weekRange(viewWeek)));
+    const t = el('div'); t.append(el('strong', 'psTitle', 'Schedule'), el('span', 'psWeek', 'Week of ' + weekRange(viewWeek)));
     head.append(t);
     if (sched.note) head.append(el('span', 'psNote', sched.note));
     const table = el('table', 'psTable');
@@ -875,7 +935,6 @@
     $('binderFile').value = '';
     status.textContent = 'Uploaded ' + file.name + '. Everyone now gets this version.';
   }
-  $('binderOpen').onclick = () => openBinder('binderStatus');
   $('binderView').onclick = () => openBinder('binderUpStatus');
   $('binderUp').onclick = uploadBinder;
 
@@ -888,7 +947,12 @@
       const body = el('div', 'stepBody');
       body.append(el('h2', null, s.title));
       if (s.text) body.append(el('p', 'prose', s.text));
-      if (/^https:\/\//.test(s.url)) {
+      if (s.binder) {   // the training binder is a private PDF: the button gets a short-lived link to it
+        const b = el('button', 'control primary', (s.button || 'Open training binder (PDF)') + ' ↗'); b.type = 'button';
+        const st = el('p', 'binderStatus'); st.id = 'binderStatus'; st.setAttribute('role', 'status');
+        b.onclick = () => openBinder('binderStatus');
+        body.append(b, st);
+      } else if (/^https:\/\//.test(s.url)) {
         const a = el('a', 'control primary', (s.button || 'Open') + ' ↗'); a.href = s.url; a.target = '_blank'; a.rel = 'noopener';
         body.append(a);
       }
@@ -1251,6 +1315,28 @@
 
   // Everyone's availability for the schedule editor: portal answers win over spreadsheet rows for the same person.
   let edAvail = null;
+  let edFlags = null;   // open unwanted-shift flags, for the schedule editor
+  async function loadEdFlags() {
+    if (!supervisor || !db) return;
+    const [{ data: rows, error }, { data: staff }] = await Promise.all([
+      db.from('ace_shift_flags').select('id,user_id,day,shift,label,note,created_at').is('resolved_at', null).order('created_at'),
+      db.from('ace_staff').select('user_id,name,email')]);
+    if (error) return;
+    const names = new Map((staff || []).map(p => [p.user_id, (p.name || '').trim() || (p.email || '').split('@')[0]]));
+    const firstCount = new Map();
+    names.forEach(n => { const f = n.split(' ')[0].toLowerCase(); if (f) firstCount.set(f, (firstCount.get(f) || 0) + 1); });
+    edFlags = (rows || []).map(r => ({ ...r, name: names.get(r.user_id) || 'Someone' }));
+    edFlags.firstCount = firstCount;
+    if (!dirtyKeys.has('schedule')) renderScheduleEditor();
+  }
+  function edFlagFor(person, day, label) {
+    const p = String(person || '').trim().toLowerCase();
+    if (!edFlags || !p) return null;
+    return edFlags.find(f => {
+      const n = f.name.toLowerCase();
+      return (n === p || (!p.includes(' ') && n.split(' ')[0] === p && edFlags.firstCount.get(p) === 1)) && f.day === day && f.shift === shiftPart(label);
+    }) || null;
+  }
   async function loadAvailAll() {
     if (!supervisor || !db) return null;
     const [{ data: rows }, { data: staff }, { data: sheet }] = await Promise.all([
@@ -1321,6 +1407,8 @@
     const x = edAvail && edAvail.length ? edAvail.match(person) : null;
     const off = date && (edOffFor(person, date, s.label) || (x && (edOffFor(x.name, date, s.label) || edOffFor(x.short, date, s.label))));
     if (off) out.push({ kind: 'off', text: person + ' has approved time off on ' + day.day + ' ' + fmtDate(date) + (off.shift ? ' (' + off.shift + ')' : '') + '.' });
+    const fl = edFlagFor(person, day.day, s.label) || (x && (edFlagFor(x.name, day.day, s.label) || edFlagFor(x.short, day.day, s.label)));
+    if (fl) out.push({ kind: 'flag', text: person + ' flagged ' + day.day + ' ' + (s.label || 'this shift').toLowerCase() + ' as a shift they keep getting but don’t want' + (fl.note ? ': “' + fl.note + '”' : '.') });
     if (x && !hasSlot(x, day.day, s)) out.push({ kind: 'unlisted', text: person + ' didn’t list ' + day.day + ' ' + (s.label || 'this shift').toLowerCase() + ' as a time they’re available.' });
     if (!already && shiftSize(s) >= MAX_PER_SHIFT) out.push({ kind: 'full', text: 'This shift already has ' + MAX_PER_SHIFT + ' people (the most allowed, including the lead).' });
     return out;
@@ -1377,7 +1465,7 @@
     const d = regular ? all : all.weeks[editWeek];
     $('schedWeekBar').hidden = regular;
     $('schedWhichHint').textContent = regular ? '' : 'You’re editing the plan for the week of ' + weekRange(editWeek) + '. It replaces the regular schedule for that week only.';
-    $('schedTitleWrap').hidden = !regular;
+    $('schedTitleWrap').hidden = true;   // the Schedule page title is always "Schedule"
     $('schedNoteLabel').textContent = regular ? 'Note under the title' : 'Note for this week (optional)';
     $('schedTitleIn').value = all.title; $('schedTitleIn').oninput = () => { all.title = $('schedTitleIn').value; dirtyNow(); };
     $('schedNoteIn').value = d.note; $('schedNoteIn').oninput = () => { d.note = $('schedNoteIn').value; dirtyNow(); };
@@ -1423,7 +1511,7 @@
       } });
       const msg = el('p', 'pubStatus', schedMsgText); msg.id = 'schedDragMsg'; msg.setAttribute('role', 'status');
       bar.replaceChildren(el('h3', null, 'People'),
-        el('p', 'hint', 'Drag a name onto a shift’s Lead or Callers box. While you drag, shifts turn green if they’re available, yellow if they didn’t list that time, and red if they have approved time off. You’ll be asked before anyone is scheduled against a warning, so you can still schedule them. Drag a name from a shift back here to take them off. The hours next to each name are what they’re scheduled for.'),
+        el('p', 'hint', 'Drag a name onto a shift’s Lead or Callers box. While you drag, shifts turn green if they’re available, yellow if they didn’t list that time or flagged it as a shift they don’t want, and red if they have approved time off. You’ll be asked before anyone is scheduled against a warning, so you can still schedule them. Drag a name from a shift back here to take them off. The hours next to each name are what they’re scheduled for.'),
         chips, other, msg);
     }
     $('schedDays').replaceChildren(...d.days.map(day => {
@@ -1434,6 +1522,7 @@
         const row = el('div', 'sessionEdit dnd');
         const cap = el('p', 'capNote'); cap.setAttribute('aria-live', 'polite');
         const offNote = el('p', 'offNote'); offNote.setAttribute('aria-live', 'polite');
+        const flagNote = el('p', 'flagNote'); flagNote.setAttribute('aria-live', 'polite');
         const availNote = el('div', 'availNote');
         const showCap = () => {
           const n = shiftSize(s);
@@ -1442,6 +1531,9 @@
           const off = date ? [s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person).filter(p => edOffFor(p, date, s.label)) : [];
           offNote.textContent = off.length ? '⚠ ' + (off.length === 1 ? off[0] + ' has' : off.slice(0, -1).join(', ') + ' and ' + off[off.length - 1] + ' have') + ' approved time off for this shift.' : '';
           offNote.hidden = !off.length;
+          const flagged = [s.lead, ...s.callers].filter(Boolean).map(x => entry(x).person).map(n => [n, edFlagFor(n, day.day, s.label) || (edAvail && edAvail.match && (m => m && (edFlagFor(m.name, day.day, s.label)))(edAvail.match(n)))]).filter(([, f]) => f);
+          flagNote.replaceChildren(...flagged.map(([n, f]) => el('span', null, '⚑ ' + n + ' flagged this as a shift they keep getting but don’t want' + (f.note ? ': “' + f.note + '”' : '.'))));
+          flagNote.hidden = !flagged.length;
           availNote.replaceChildren();
           if (edAvail && edAvail.length) {
             const on = [s.lead, ...s.callers].filter(Boolean).map(x => edAvail.match(entry(x).person)).filter(Boolean);
@@ -1522,7 +1614,7 @@
           field('Shift name', 'text', s.label, v => { s.label = v; dirtyNow(); }, { placeholder: 'e.g., Afternoon' }),
           field('Time', 'text', s.time, v => { s.time = v; dirtyNow(); }, { placeholder: 'e.g., 3:00 - 5:00pm' }),
           smallBtn('✕ Remove shift', 'danger', () => { if ((s.lead || s.callers.length) && !confirm('Remove ' + where + ' and everyone on it?')) return; day.sessions.splice(i, 1); redraw(); }, `Remove ${day.day} shift ${i + 1}`),
-          zones, cap, offNote, availNote
+          zones, cap, offNote, flagNote, availNote
         );
         card.append(row);
       });
@@ -1696,10 +1788,12 @@
       move.append(smallBtn('Remove', 'danger', () => { if (confirm('Remove step ' + (i + 1) + '?')) { d.steps.splice(i, 1); redraw(); } }));
       head.append(el('h3', null, 'Step ' + (i + 1)), move);
       const grid = el('div', 'linkEditGrid');
+      const linkField = s.binder ? (() => { const w = el('div'); w.append(el('label', null, 'Button opens'), el('p', 'hint', 'The training binder PDF (upload a new one below).')); return w; })()
+        : field('Link (optional)', 'url', s.url, v => { s.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' });
       grid.append(
         field('Title', 'text', s.title, v => { s.title = v; dirtyNow(); }),
-        field('Link (optional)', 'url', s.url, v => { s.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' }),
-        field('Button text', 'text', s.button, v => { s.button = v; dirtyNow(); }, { placeholder: 'e.g., Open Learn Blue' }));
+        linkField,
+        field('Button text', 'text', s.button, v => { s.button = v; dirtyNow(); }, { placeholder: s.binder ? 'Open training binder (PDF)' : 'e.g., Open Learn Blue' }));
       c.append(head, grid,
         field('What to do', 'textarea', s.text, v => { s.text = v; dirtyNow(); }, { rows: 2 }),
         field('Note (optional)', 'textarea', s.note, v => { s.note = v; dirtyNow(); }, { rows: 2 }));
@@ -1787,6 +1881,7 @@
     renderScheduleEditor();
     loadEdOff();
     loadEdAvail();
+    loadEdFlags();
     renderCampaignEditor();
     renderPlannedEditor();
     renderAnnouncementEditor();
@@ -2089,7 +2184,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
 
   // Supervisors: unread count, and the list.
   let unreadNotes = 0;
-  let pendingTimeOff = 0, pendingAvail = 0;
+  let pendingTimeOff = 0, pendingAvail = 0, openFlags = 0;
   function showUnread(n) {
     unread = n;
     $('repBadge').hidden = !n; $('repBadge').textContent = n;
@@ -2100,11 +2195,12 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     const n = unread, m = unreadNotes, t = pendingTimeOff, v = pendingAvail, parts = [];
     if (t) parts.push(t + ' time off request' + (t === 1 ? '' : 's') + ' to review');
     if (v) parts.push(v + ' availability change' + (v === 1 ? '' : 's') + ' to approve');
+    if (openFlags) parts.push(openFlags + ' unwanted shift flag' + (openFlags === 1 ? '' : 's'));
     if (n) parts.push(n + ' unread shift report' + (n === 1 ? '' : 's'));
     if (m) parts.push(m + ' new note' + (m === 1 ? '' : 's') + ' from leads');
     $('homeReportText').textContent = parts.length ? 'You have ' + parts.join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Nothing new: no time off requests, availability changes, shift reports or notes waiting. Leading a shift yourself? You can send a report too.';
-    $('homeReportLink').textContent = t ? 'Review time off →' : v ? 'Review availability →' : n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
-    $('homeReportLink').href = t || v ? '#supervisor/timeoff' : n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
+    $('homeReportLink').textContent = t ? 'Review time off →' : v ? 'Review availability →' : openFlags && !n && !m ? 'See shift flags →' : n ? 'Read shift reports →' : m ? 'Read notes →' : 'Send a shift report →';
+    $('homeReportLink').href = t || v || (openFlags && !n && !m) ? '#supervisor/timeoff' : n ? '#supervisor/reports' : m ? '#supervisor/notes' : '#report';
   }
   async function repCountUnread() {
     if (!supervisor || !db) return;
@@ -2693,6 +2789,32 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     loadMyAvailability();
   };
 
+  // Supervisors: unwanted shift flags, oldest first.
+  async function loadFlagList() {
+    if (!supervisor || !db) return;
+    const [{ data: rows, error }, { data: staff }] = await Promise.all([
+      db.from('ace_shift_flags').select('id,user_id,day,label,note,created_at').is('resolved_at', null).order('created_at'),
+      db.from('ace_staff').select('user_id,name,email')]);
+    if (error) { $('flagListStatus').textContent = notSetUp(error) ? 'Shift flags aren’t set up in the database yet.' : 'Could not load flags: ' + error.message; return; }
+    const nameOf = id => { const s = (staff || []).find(x => x.user_id === id); return (s?.name || '').trim() || (s?.email || '').split('@')[0] || 'Someone'; };
+    if (!rows.length) { $('flagList').replaceChildren(el('p', 'emptyNote', 'No one has flagged a shift.')); return; }
+    const ul = el('ul', 'avPeopleList');
+    rows.forEach(r => {
+      const li = el('li');
+      li.append(el('strong', null, nameOf(r.user_id)), document.createTextNode(' · ⚑ ' + r.day + ' ' + (r.label || '')), el('span', 'hint', ' · flagged ' + new Date(r.created_at).toLocaleDateString()));
+      if (r.note) li.append(el('p', 'avNote', '“' + r.note + '”'));
+      const row = el('div', 'btnRow');
+      row.append(smallBtn('Mark handled', null, async () => {
+        const { error: e } = await db.from('ace_shift_flags').update({ resolved_at: new Date().toISOString(), resolved_by: me.id }).eq('id', r.id);
+        $('flagListStatus').textContent = e ? 'Could not save: ' + e.message : 'Marked handled.';
+        loadFlagList(); loadEdFlags(); toCountPending();
+      }, 'Mark ' + nameOf(r.user_id) + '’s ' + r.day + ' flag handled'));
+      li.append(row);
+      ul.append(li);
+    });
+    $('flagList').replaceChildren(ul);
+  }
+
   // Supervisors: changes waiting for approval, oldest first.
   function renderAvPending(list, rows) {
     const nameOf = id => { const s = list.staff.find(x => x.user_id === id); return (s?.name || '').trim() || (s?.email || '').split('@')[0] || 'Someone'; };
@@ -2768,11 +2890,12 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
   // Supervisors
   async function toCountPending() {
     if (!supervisor || !db) return;
-    const [{ count, error }, { count: avCount }] = await Promise.all([
+    const [{ count, error }, { count: avCount }, { count: flagCount }] = await Promise.all([
       db.from('ace_time_off').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      db.from('ace_availability_log').select('id', { count: 'exact', head: true }).eq('status', 'pending')]);
+      db.from('ace_availability_log').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      db.from('ace_shift_flags').select('id', { count: 'exact', head: true }).is('resolved_at', null)]);
     if (error) return;
-    pendingTimeOff = count || 0; pendingAvail = avCount || 0;
+    pendingTimeOff = count || 0; pendingAvail = avCount || 0; openFlags = flagCount || 0;
     const both = pendingTimeOff + pendingAvail;
     $('toBadge').hidden = !both; $('toBadge').textContent = both;
     homeSupNote();
@@ -2842,7 +2965,7 @@ const contactText = a => a.contacted === 'yes' ? 'Lead tried to reach them' : a.
     if (key === 'timeoff') renderTimeOffPage();
     if (key === 'training') renderLinks();
     if (key === 'schedule' && canSeeMarks()) { Object.keys(schedAtt).forEach(k => delete schedAtt[k]); renderSchedule(); }
-    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); loadTimeOff(); loadAvailability(); loadAttendance(); }
+    if (key === 'supervisor') { renderEditors(); loadPeople(); loadReports(); loadHours(); loadNotes(); loadTimeOff(); loadAvailability(); loadFlagList(); loadAttendance(); }
   };
 
   async function start() {

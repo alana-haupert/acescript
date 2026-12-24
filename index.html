@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>USU ACE | Interactive Calling Script</title>
-<link rel="stylesheet" href="css/style.css?v=20261226t">
+<link rel="stylesheet" href="css/style.css?v=20261226u">
 </head>
 <body>
 <header>
@@ -180,6 +180,7 @@
   </div>
   <div class="card schedReminder" id="schedReminder" hidden><p id="schedReminderText"></p></div>
   <p class="findSummary" id="findSummary" hidden></p>
+  <p class="flagHint" id="flagHint" hidden>Keep getting a shift you’d rather not work? Click your name on that shift to flag it, and your supervisor will see it when making the schedule.</p>
   <p class="attLegend" id="attLegend" hidden><strong>From shift reports (only leads and supervisors see this):</strong> <span class="person st-present">Here</span> <span class="person st-absent">No-show</span> <span class="person st-late">Late</span> <span class="person st-calledoff">Called off</span> <span class="person st-off">Time off</span> <span class="noRep">No report</span> means the lead hasn’t sent one yet.</p>
   <div class="dayList" id="dayList"></div>
   <details class="card hoursCard">
@@ -212,14 +213,6 @@
     <a class="control supOnly editLink" href="#supervisor/training" hidden>✎ Edit training</a>
   </div>
   <div id="stepList"></div>
-  <div class="card binderCard">
-    <div>
-      <h2>Training binder</h2>
-      <p class="hint">The ACE handbook: policies, training, schedule, payroll, attendance and practice for common objections.</p>
-    </div>
-    <button class="control primary" id="binderOpen" type="button">Open training binder (PDF) ↗</button>
-    <p class="binderStatus" id="binderStatus" role="status"></p>
-  </div>
   <div id="linkList"></div>
 </section>
 
@@ -608,6 +601,12 @@
         <p class="pubStatus" id="toListStatus" role="status"></p>
       </div>
       <div id="toList"></div>
+      <div class="card" id="flagCard">
+        <h2>Unwanted shift flags</h2>
+        <p class="hint">Shifts callers and leads keep getting but would rather not work. They also show in the schedule editor. Mark one handled once you’ve dealt with it.</p>
+        <p class="pubStatus" id="flagListStatus" role="status"></p>
+        <div id="flagList"></div>
+      </div>
       <div class="card">
         <h2>Availability</h2>
         <p class="hint">What callers and leads said they can work, from the portal questionnaire and the check-in form. Each shift lists who is available; their comments are below. When someone answers in the portal, that replaces their check-in form answers. Changes they send wait for your approval at the top; only approved availability is used here and in the schedule editor’s suggestions.</p>
@@ -661,11 +660,11 @@
 
 <script src="vendor/mammoth.browser.min.js"></script>
 <script src="vendor/supabase.js"></script>
-<script src="js/config.js?v=20261226t"></script>
-<script src="js/script-default.js?v=20261226t"></script>
-<script src="js/app.js?v=20261226t"></script>
-<script src="js/planned-giving-default.js?v=20261226t"></script>
-<script src="js/portal.js?v=20261226t"></script>
-<script src="js/game.js?v=20261226t"></script>
+<script src="js/config.js?v=20261226u"></script>
+<script src="js/script-default.js?v=20261226u"></script>
+<script src="js/app.js?v=20261226u"></script>
+<script src="js/planned-giving-default.js?v=20261226u"></script>
+<script src="js/portal.js?v=20261226u"></script>
+<script src="js/game.js?v=20261226u"></script>
 </body>
 </html>

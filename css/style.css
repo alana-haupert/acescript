@@ -671,3 +671,15 @@ body.dragging .sessionEdit.fitOff .dropZone{border-color:#d0665a;background:#fdf
 @media(max-width:760px){.sessionEdit.dnd{grid-template-columns:1fr}.sessionEdit.dnd>.control{margin-top:0;justify-self:start}.dropZones{grid-template-columns:1fr}.schedPeople{position:static;max-height:none}}
 @media print{.schedPeople{display:none}}
 .sessionEdit .availNote .control{margin-top:0}
+.stepBody button.control{font-family:inherit;font-size:16px}
+/* Flagging an unwanted repeated shift */
+.person.mine{cursor:pointer;box-shadow:inset 0 0 0 2px #00a0df66}
+.person.mine:hover,.person.mine:focus-visible{box-shadow:inset 0 0 0 2px var(--navy);outline:none}
+.flagTag{margin-left:6px;font-size:11px;font-weight:800;color:#8a5a00;background:#fff1c7;border-radius:999px;padding:1px 7px}
+.flagHint{margin:0 0 12px;font-size:14px;color:var(--muted)}
+.flagNote{grid-column:1/-1;margin:0;font-size:13px;color:#8a5a00;background:#fff7e0;border-radius:8px;padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+.flagDlg{border:0;border-radius:16px;padding:22px 24px;max-width:480px;width:calc(100% - 32px);box-shadow:0 20px 60px #0f243955;color:var(--navy)}
+.flagDlg::backdrop{background:#0f243966}
+.flagDlg h2{margin:0 0 8px;font-size:20px}.flagDlg label{display:block;font-weight:700;font-size:13px;margin:12px 0 5px}
+.flagDlg textarea{width:100%;border:1px solid #cbd7df;border-radius:8px;padding:10px;font:inherit;box-sizing:border-box}
+@media print{.flagHint,.flagTag{display:none}}
