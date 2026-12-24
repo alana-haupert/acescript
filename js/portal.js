@@ -567,8 +567,8 @@
       card.append(head);
       if (metaItems(c).length) card.append(metaRow(c));
       let any = metaItems(c).length > 0;
-      if (c.overview) { any = true; card.append(el('h3', null, 'Overview'), el('p', 'prose', c.overview)); }
-      if (c.audience) { any = true; card.append(el('h3', null, 'Who we’re calling'), el('p', 'prose', c.audience)); }
+      if (c.overview) { any = true; card.append(el('h3', null, 'Overview'), richNode(c.overview, 'prose')); }
+      if (c.audience) { any = true; card.append(el('h3', null, 'Who we’re calling'), richNode(c.audience, 'prose')); }
       const links = c.links.filter(l => /^https:\/\//.test(l.url));
       if (links.length) {
         any = true;
@@ -588,8 +588,8 @@
         funds.forEach(f => {
           const box = el('div', 'fund');
           box.append(el('h4', null, f.name || 'Fund'));
-          const pts = lines(f.points);
-          if (pts.length) { const ul = el('ul'); pts.forEach(p => ul.append(el('li', null, p))); box.append(ul); }
+          const pts = isRich(f.points) ? [f.points] : lines(f.points);
+          if (pts.length) box.append(richNode(f.points, 'points', true));
           else box.append(el('p', 'emptyNote', 'Talking points coming soon.'));
           if (/^https:\/\//.test(f.url)) { const a = el('a', 'fundLink', 'Fund page ↗'); a.href = f.url; a.target = '_blank'; a.rel = 'noopener'; box.append(a); }
           grid.append(box);
@@ -780,7 +780,7 @@
       head.append(el('h3', null, a.title || 'Announcement'));
       if (a.pinned) head.append(el('span', 'statusPill now', 'Pinned'));
       if (a.posted) head.append(el('span', 'annDate', fmtDate(a.posted.slice(0, 10))));
-      post.append(head, el('p', 'prose', a.text));
+      post.append(head, richNode(a.text, 'prose'));
       return post;
     }));
 
@@ -811,7 +811,7 @@
       const pill = statusPill(c); if (pill) head.append(pill); else if (label) head.append(el('span', 'statusPill soon', label));
       out.push(head);
       if (metaItems(c).length) out.push(metaRow(c));
-      if (c.overview) out.push(el('p', 'prose clamp', c.overview));
+      if (c.overview) out.push(richNode(c.overview, 'prose clamp'));
       const a = el('a', 'linkBtn', 'Funds and talking points →'); a.href = '#campaigns';
       out.push(a);
     }
@@ -834,6 +834,121 @@
     wrap.append(lab, input);
     return wrap;
   }
+
+  /* ---------- Formatted text (bold, color, size, lists) ----------
+     Stored as a small, cleaned-up subset of HTML. Older plain text still works.
+     Everything is rebuilt element by element from an allow-list, so scripts,
+     event handlers, images and non-https links never reach the page. */
+  const RICH_TAG = { B: 'b', STRONG: 'b', I: 'i', EM: 'i', U: 'u', BR: 'br', P: 'p', DIV: 'div', UL: 'ul', OL: 'ol', LI: 'li', SPAN: 'span', FONT: 'span', A: 'a' };
+  const RICH_DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'SVG', 'MATH', 'NOSCRIPT', 'TITLE', 'META', 'LINK', 'HEAD', 'IMG', 'PICTURE', 'VIDEO', 'AUDIO', 'CANVAS', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'FORM', 'FRAME', 'FRAMESET']);
+  const RICH_SIZES = { small: 'small', medium: '', large: 'large', 'x-large': 'x-large', 'xx-large': 'xx-large' };
+  const FONT_SIZES = { 1: 'small', 2: 'small', 3: '', 4: 'large', 5: 'x-large', 6: 'xx-large', 7: 'xx-large' };
+  const RICH_RE = /<\/?(b|i|u|strong|em|br|p|div|ul|ol|li|span|font|a)\b[^>]*>/i;
+  const isRich = v => typeof v === 'string' && RICH_RE.test(v);
+  const safeColor = c => { c = String(c || '').trim(); return /^#[0-9a-f]{3,8}$/i.test(c) || /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[\d.]+\s*)?\)$/i.test(c) ? c : ''; };
+  function richClean(src, dst) {
+    src.childNodes.forEach(n => {
+      if (n.nodeType === 3) { dst.append(document.createTextNode(n.nodeValue)); return; }
+      if (n.nodeType !== 1 || RICH_DROP.has(n.tagName)) return;
+      const tag = RICH_TAG[n.tagName];
+      if (!tag) { richClean(n, dst); return; }   // unknown wrapper: keep its text
+      const e = document.createElement(tag);
+      if (tag === 'a') {
+        const href = n.getAttribute('href') || '';
+        if (!/^https:\/\//i.test(href)) { richClean(n, dst); return; }
+        e.href = href; e.target = '_blank'; e.rel = 'noopener';
+      }
+      const st = n.style || {};
+      const color = safeColor(st.color || (n.tagName === 'FONT' ? n.getAttribute('color') : ''));
+      if (color) e.style.color = color;
+      const size = n.tagName === 'FONT' && n.getAttribute('size') ? FONT_SIZES[n.getAttribute('size')] : RICH_SIZES[String(st.fontSize || '').trim()];
+      if (size) e.style.fontSize = size;
+      if (tag === 'span' || tag === 'div' || tag === 'p') {
+        if (/^(bold|[6-9]00)$/.test(st.fontWeight || '')) e.style.fontWeight = 'bold';
+        if (st.fontStyle === 'italic') e.style.fontStyle = 'italic';
+        if (/underline/.test(st.textDecoration || st.textDecorationLine || '')) e.style.textDecoration = 'underline';
+      }
+      richClean(n, e);
+      if (tag === 'span' && !e.getAttribute('style')) { dst.append(...e.childNodes); return; }
+      dst.append(e);
+    });
+    return dst;
+  }
+  // Plain text to nodes: lines starting with •, - or * become a bulleted list; asList makes every line a bullet.
+  function plainNodes(text, asList, dst) {
+    const rows = String(text || '').split('\n');
+    let ul = null;
+    rows.forEach((line, i) => {
+      const bullet = asList ? line.trim() : (/^\s*[•*-]\s+/.test(line) ? line : '');
+      if (bullet) {
+        if (!ul) { ul = document.createElement('ul'); dst.append(ul); }
+        ul.append(el('li', null, bullet.replace(/^\s*[-•*]\s*/, '').trim()));
+        return;
+      }
+      if (asList) return;
+      ul = null;
+      dst.append(document.createTextNode(line));
+      if (i < rows.length - 1 && !/^\s*[•*-]\s+/.test(rows[i + 1] || '')) dst.append(document.createElement('br'));
+    });
+    return dst;
+  }
+  function richNode(value, cls, asList) {
+    const box = el('div', 'rich ' + (cls || ''));
+    if (isRich(value)) richClean(new DOMParser().parseFromString(value, 'text/html').body, box);
+    else plainNodes(value, asList, box);
+    return box;
+  }
+  function richSerialize(node) {
+    const tmp = richClean(node, document.createElement('div'));
+    return tmp.textContent.trim() ? tmp.innerHTML : '';
+  }
+  // An editing box with a toolbar. onInput receives the cleaned HTML ('' when empty).
+  function richField(label, value, onInput, opts = {}) {
+    const wrap = el('div', 'richField ' + (opts.cls || ''));
+    const id = 'pf_' + newId();
+    const lab = el('label', null, label); lab.id = id + '_l';
+    const area = el('div', 'rtArea');
+    area.contentEditable = 'true'; area.id = id;
+    area.setAttribute('role', 'textbox'); area.setAttribute('aria-multiline', 'true'); area.setAttribute('aria-labelledby', lab.id);
+    if (opts.rows) area.style.minHeight = (opts.rows * 1.55 + 1.4) + 'em';
+    area.append(...richNode(value, '', opts.asList).childNodes);
+    let saved = null;
+    const keep = () => { const s = getSelection(); if (s.rangeCount && area.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
+    const back = () => { area.focus(); if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
+    const changed = () => onInput(richSerialize(area));
+    const run = (cmd, arg) => { back(); document.execCommand('styleWithCSS', false, false); document.execCommand(cmd, false, arg); keep(); changed(); };
+    area.addEventListener('keyup', keep); area.addEventListener('mouseup', keep); area.addEventListener('blur', keep);
+    area.addEventListener('input', changed);
+    area.addEventListener('paste', e => {
+      e.preventDefault();
+      const html = e.clipboardData.getData('text/html');
+      const box = html ? richClean(new DOMParser().parseFromString(html, 'text/html').body, document.createElement('div')) : plainNodes(e.clipboardData.getData('text/plain'), false, document.createElement('div'));
+      document.execCommand('insertHTML', false, box.innerHTML);
+    });
+    const bar = el('div', 'rtBar'); bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', label + ' formatting');
+    const btn = (html, title, cmd, arg) => {
+      const b = el('button', 'rtBtn'); b.type = 'button'; b.innerHTML = html; b.title = title; b.setAttribute('aria-label', title);
+      b.addEventListener('mousedown', e => e.preventDefault());
+      b.onclick = () => run(cmd, arg); return b;
+    };
+    const size = el('select', 'rtSize'); size.title = 'Text size'; size.setAttribute('aria-label', 'Text size');
+    [['', 'Size'], ['2', 'Small'], ['3', 'Normal'], ['4', 'Large'], ['5', 'Extra large'], ['6', 'Huge']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; size.append(o); });
+    size.onchange = () => { if (size.value) run('fontSize', size.value); size.value = ''; };
+    const colorWrap = el('span', 'rtColors');
+    ['#193043', '#00a0df', '#0f6e3a', '#a3362b', '#c26a00', '#6b3fa0'].forEach(c => {
+      const b = el('button', 'rtSwatch'); b.type = 'button'; b.style.background = c; b.title = 'Text color ' + c; b.setAttribute('aria-label', 'Text color ' + c);
+      b.addEventListener('mousedown', e => e.preventDefault()); b.onclick = () => run('foreColor', c); colorWrap.append(b);
+    });
+    const pick = el('input', 'rtPick'); pick.type = 'color'; pick.value = '#00a0df'; pick.title = 'Pick any color'; pick.setAttribute('aria-label', 'Pick any text color');
+    pick.addEventListener('mousedown', keep); pick.oninput = () => run('foreColor', pick.value);
+    colorWrap.append(pick);
+    bar.append(btn('<b>B</b>', 'Bold', 'bold'), btn('<i>I</i>', 'Italic', 'italic'), btn('<u>U</u>', 'Underline', 'underline'),
+      size, colorWrap, btn('•&nbsp;List', 'Bulleted list', 'insertUnorderedList'), btn('1.&nbsp;List', 'Numbered list', 'insertOrderedList'),
+      btn('Clear', 'Remove formatting from the selected text', 'removeFormat'));
+    wrap.append(lab, bar, area);
+    return wrap;
+  }
+
   function smallBtn(text, cls, onClick, label) {
     const b = el('button', 'control ' + (cls || ''), text); b.type = 'button'; b.onclick = onClick;
     if (label) { b.setAttribute('aria-label', label); b.title = label; }
@@ -934,8 +1049,8 @@
         field('Second ask', 'text', c.secondAsk, v => { c.secondAsk = v; dirtyNow(); }, { placeholder: 'e.g., $25' })
       );
       card.append(g1,
-        field('Overview: what this campaign is and why it matters', 'textarea', c.overview, v => { c.overview = v; dirtyNow(); }, { rows: 4 }),
-        field('Who we’re calling', 'textarea', c.audience, v => { c.audience = v; dirtyNow(); }, { rows: 2, placeholder: 'e.g., LYBUNT and SYBUNT alumni' }));
+        richField('Overview: what this campaign is and why it matters', c.overview, v => { c.overview = v; dirtyNow(); }, { rows: 4 }),
+        richField('Who we’re calling', c.audience, v => { c.audience = v; dirtyNow(); }, { rows: 2 }));
       card.append(el('strong', 'sub', 'Funds and talking points'));
       c.funds.forEach((f, j) => {
         const row = el('div', 'fundEdit');
@@ -944,7 +1059,7 @@
           field('Fund page link (optional)', 'url', f.url, v => { f.url = v.trim(); dirtyNow(); }, { placeholder: 'https://' }));
         row.append(
           nameCol,
-          field('Talking points (one per line)', 'textarea', f.points, v => { f.points = v; dirtyNow(); }, { rows: 4, cls: 'wideField' }),
+          richField('Talking points (use the bulleted list)', f.points, v => { f.points = v; dirtyNow(); }, { rows: 4, cls: 'wideField', asList: true }),
           smallBtn('✕', 'danger', () => { c.funds.splice(j, 1); dirtyNow(); renderCampaignEditor(); }, `Remove fund ${f.name || j + 1}`)
         );
         card.append(row);
@@ -1030,7 +1145,7 @@
       opts.append(field('Remove from home page after (optional)', 'date', a.until, v => { a.until = v; dirtyNow(); }), pin);
       box.append(head,
         field('Title', 'text', a.title, v => { a.title = v; dirtyNow(); }),
-        field('Message', 'textarea', a.text, v => { a.text = v; dirtyNow(); }, { rows: 3 }),
+        richField('Message', a.text, v => { a.text = v; dirtyNow(); }, { rows: 3 }),
         opts);
       return box;
     }));
@@ -1078,16 +1193,21 @@
   $('addStep').onclick = () => { drafts.links.steps.push({ id: newId(), title: '', text: '', url: '', button: '', note: '' }); markDirtyKey('links'); renderLinksEditor(); };
   $('addLink').onclick = () => { drafts.links.links.push({ id: newId(), group: '', title: '', url: '', desc: '' }); markDirtyKey('links'); renderLinksEditor(); };
 
+  let annNewText = '';
+  const mountAnnText = () => { annNewText = ''; $('annTextWrap').replaceChildren(richField('Message', '', v => { annNewText = v; }, { rows: 4 })); };
+  mountAnnText();
   $('annForm').onsubmit = async e => {
     e.preventDefault();
+    if (!annNewText) { $('annStatus').textContent = 'Write a message first.'; $('annTextWrap').querySelector('.rtArea').focus(); return; }
     if (dirtyKeys.has('announcement') && !confirm('You have unsaved edits to other announcements. Posting will save those too. Continue?')) return;
     drafts.announcement.items.unshift({
-      id: newId(), title: $('annTitleIn').value.trim(), text: $('annText').value.trim(),
+      id: newId(), title: $('annTitleIn').value.trim(), text: annNewText,
       posted: new Date().toISOString(), until: $('annUntil').value, pinned: $('annPin').checked
     });
     await publish('announcement');
     if (!dirtyKeys.has('announcement')) {
       $('annForm').reset();
+      mountAnnText();
       $('annStatus').textContent = 'Posted. It’s on the home page now.';
       renderAnnouncementEditor();
     } else {

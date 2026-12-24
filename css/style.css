@@ -461,3 +461,12 @@ header{flex-wrap:wrap;row-gap:10px}
 /* Phones and narrow windows: let the nav wrap onto more lines instead of widening the page */
 .headRight{min-width:0}.topNav{flex-wrap:wrap;min-width:0}.topNav a{white-space:nowrap}
 @media(max-width:760px){.topNav{gap:4px}.topNav a{padding:6px 10px}}
+/* Formatted text */
+.rich{white-space:normal;overflow-wrap:anywhere}.rich ul,.rich ol{margin:6px 0;padding-left:22px}.rich li{margin:3px 0}.rich p,.rich div{margin:0}.rich p+p{margin-top:8px}.rich a{color:#00709c}
+.richField label{display:block;font-size:13px;font-weight:700;margin:13px 0 5px}
+.rtBar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border:1px solid #cbd7df;border-bottom:0;border-radius:8px 8px 0 0;background:#f3f6f8;padding:5px}
+.rtBtn{border:1px solid transparent;background:transparent;color:var(--navy);min-width:32px;height:32px;padding:0 8px;border-radius:6px;font:600 14px/1 inherit;cursor:pointer}.rtBtn:hover{background:white;border-color:#cbd7df}
+.admin select.rtSize{width:auto;padding:5px 6px;font-size:13px;height:32px}
+.rtColors{display:inline-flex;gap:3px;align-items:center;padding:0 4px}.rtSwatch{width:22px;height:22px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #cbd7df;cursor:pointer;padding:0}
+.admin input.rtPick{width:30px;height:30px;padding:0;border:1px solid #cbd7df;border-radius:6px;cursor:pointer;background:white}
+.rtArea{border:1px solid #cbd7df;border-radius:0 0 8px 8px;padding:10px;background:white;min-height:6em;overflow-wrap:anywhere;line-height:1.55}.rtArea:focus{outline:3px solid #00a0df;outline-offset:2px}.rtArea ul,.rtArea ol{margin:4px 0;padding-left:22px}
